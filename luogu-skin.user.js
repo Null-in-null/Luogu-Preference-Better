@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Luogu preference better
 // @namespace    https://www.luogu.com.cn/
-// @version      1.0.1.2.0.1
+// @version      1.0.1.3.1
 // @description  洛谷界面优化：统一 8px 圆角、主题背景图与中景跟随、明暗自动识别、文章页分区分层蒙版、犇犇块级圆角、右下角全局搜索（题目/用户/帖子/文章/比赛/题单）。
 // @author       luogu-skin
 // @match        *://www.luogu.com.cn/*
@@ -22,6 +22,7 @@
 /*
  * 洛谷皮肤：圆角 · 主题壁纸跟随 · 明暗自适应 · 半透明纸色 · 磨砂 · 全局搜索 · 卡片化
  *
+ * V1.0.1.3.1：增加了受限页面的保存站入口和首页收藏题单进度卡，优化了搜索的快捷键与整体使用体验
  * V1.0.1.2.0.1：修复了搜索面板长时间停在检索中的bug，优化了搜索的响应速度与结果呈现
  * V1.0.1.1.0.1：修复了搜索一次失败后长时间搜不到东西的bug，优化了搜索结果的加载与恢复体验
  * V1.0.1.0.0.1：更换了脚本中不符合洛谷用户协议的实现方式，优化了脚本的运行合规性
@@ -91,7 +92,7 @@
  */
 ;(function(){'use strict'
 /*带 @grant 时脚本跑在沙箱里，版本号要挂到 unsafeWindow 才查得到*/
-	const VERSION='V1.0.1.2.0.1';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
+	const VERSION='V1.0.1.3.1';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
 /*主站有两套域名：luogu.com.cn 和 luogu.com（.com 在部分地区被 Cloudflare 挡成 451 提示页）。
 	cookie 的 domain 必须落在当前域名下，写死 .com.cn 在 .com 上会被浏览器静默丢掉*/
 	const HOSTNAME=String(location.hostname||'')
@@ -4888,6 +4889,7 @@ const HHV_SKIP='#lgv-search,#lgv-s2,#lgv-ucard,#lgv-upd,#lgv-tip,.lgv-tip,.lgv-s
 			if(!practice){const chip=a.parentNode&&a.parentNode.querySelector('.lgv-diffchip')
 				if(chip)chip.remove()}})
 		try{pidReseedIfNeeded()}catch(e){}
+		try{lgvExtra()}catch(e){}
 	}
 /*首帧保护解除：等站点渲染完再放开过渡，最多死等 2.6 秒*/;	/*首帧保护解除：等站点渲染完再放开过渡，最多死等 2.6 秒*/;(function unBoot(){let n=0
 		const go=()=>{if(++n<14&&document.readyState!=='complete'){setTimeout(go,200);return}
@@ -4943,6 +4945,125 @@ function siteCleanup(){try{WIN.__lgvOff=1
 			;[...el.classList].filter((c)=>c.indexOf('lgv-')===0).forEach((c)=>el.classList.remove(c))})
 		document.documentElement.removeAttribute('data-lgv-ver')
 		document.querySelectorAll('style[id^="lgv-"],link[id^="lgv-"]').forEach((n)=>n.remove())}catch(e){}}
+
+/*── 从洛谷保存站文章广场抄回来的三件小事 ────────────────────────────────
+  1. 受限页（主页/剪贴板/文章打不开）挂一个「去保存站看」的入口
+     —— 学 "在洛谷内无缝访问所有文章"（luogu.me/article/bq5o089x），
+        但那篇是拿 iframe 把保存站塞进来，我们只给个跳转，不替站点做二次渲染。
+  2. 首页侧边栏「收藏题单」进度环
+     —— 学 "主页显示收藏题单"（luogu.me/article/vjlyfqka），
+        数据只在你自己打开题单页时从 lentille-context 里读，不发任何请求。
+  3. Ctrl/Cmd+K 唤起搜索，Esc 收起
+     —— 学 "Amazing Luogu"（luogu.me/article/zigyvs1b）的快捷键习惯。
+   三件都不碰站点数据、不额外发请求，按 ULA 3.4.9 / 3.4.10 的口径是安全的。
+──────────────────────────────────────────────────────────────────────── */
+const LGVD=['#fe4c61','#f39c11','#ffc116','#52c41a','#13c2c2','#3498db','#9d3dcf','#0e1d69']
+const TRAINS_KEY='lgv-trains'
+function lgvExtraCss(){if(document.getElementById('lgv-x-css'))return
+	try{const st=document.createElement('style');st.id='lgv-x-css'
+		st.textContent=`
+.lgv-saver{position:fixed;right:22px;bottom:84px;z-index:2147483001;padding:9px 15px;border-radius:11px;
+  background:#161616;color:#fafafa;font:inherit;font-size:13px;text-decoration:none;
+  border:1px solid rgba(255,255,255,.16);box-shadow:0 10px 28px rgba(0,0,0,.34);
+  transition:transform .16s ease,box-shadow .16s ease}
+.lgv-saver:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(0,0,0,.42);text-decoration:none;color:#fff}
+html.lgv-dark .lgv-saver{background:#f5f5f5;color:#111;border-color:rgba(0,0,0,.10)}
+html.lgv-dark .lgv-saver:hover{color:#111}
+#lgv-trains{margin-bottom:1em;overflow:hidden}
+#lgv-trains .lgv-t-head{font-weight:600;font-size:.95em;padding:.55em .9em;opacity:.75;
+  border-bottom:1px solid rgba(var(--lgv-paper,255,255,255),0)}
+#lgv-trains .lgv-t-row{display:flex;align-items:center;gap:.6em;padding:.45em .9em;font-size:.9em;
+  text-decoration:none;color:inherit;transition:background .16s ease}
+#lgv-trains .lgv-t-row:hover{background:rgba(127,127,127,.09)}
+#lgv-trains .lgv-t-row svg{flex:0 0 auto}
+#lgv-trains .lgv-t-name{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lgv-trains .lgv-t-num{flex:0 0 auto;opacity:.62;font-variant-numeric:tabular-nums}
+#lgv-trains .lgv-t-empty{padding:.6em .9em .8em;font-size:.85em;line-height:1.5;opacity:.55}
+html[data-lcolor-theme="dark"] #lgv-trains .lgv-t-row:hover{background:rgba(255,255,255,.07)}`
+		document.head.appendChild(st)}catch(e){}}
+function lgvTrainLoad(){try{return JSON.parse(localStorage.getItem(TRAINS_KEY)||'{}')||{}}catch(e){return {}}}
+function lgvTrainSave(o){try{localStorage.setItem(TRAINS_KEY,JSON.stringify(o))}catch(e){}}
+/*题单页读一次 lentille-context，只读不请求；没登录或私人题单读不到就跳过*/
+function lgvTrainHarvest(){
+	try{
+		if(!/^\/training\/\d+/.test(location.pathname))return
+		const c=document.getElementById('lentille-context');if(!c)return
+		const j=JSON.parse(c.textContent||'{}');const t=(j.data&&j.data.training)||null
+		if(!t||!t.id)return
+		const pr=t.problems||[];if(!pr.length)return
+		const df=(x)=>{const q=x&&x.problem;return (q&&q.difficulty)||x.difficulty||0}
+		const ok=(x)=>{const q=x&&x.problem
+			return x.accepted===true||x.status===1||(q&&q.accepted===true)||false}
+		let solved=0;const freq={}
+		pr.forEach((x)=>{if(ok(x))solved++;const d=df(x);if(d)freq[d]=(freq[d]||0)+1})
+		let mode=0,best=0;for(const k in freq){if(freq[k]>best){best=freq[k];mode=+k}}
+		const o=lgvTrainLoad()
+		o[t.id]={name:String(t.name||('题单 '+t.id)).slice(0,42),
+			count:t.problemCount||pr.length,solved:solved,mode:mode,t:Date.now()}
+		lgvTrainSave(o)
+	}catch(e){}}
+function lgvRing(pct,mode){
+	let R=13,C=2*Math.PI*R
+	const col=LGVD[Math.max(0,Math.min(7,(mode|0)-1))]||'#9aa0a6'
+	const pc=Math.max(0,Math.min(100,pct))
+	if(pc>=100)
+		return '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="rgba(82,196,26,.16)"/><path d="M9 15.4l4 4 8-9" fill="none" stroke="#52c41a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+	return '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="none" stroke="rgba(127,127,127,.22)" stroke-width="3"/><circle cx="15" cy="15" r="13" fill="none" stroke="'+col+'" stroke-width="3" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+(C*(1-pc/100)).toFixed(1)+'" transform="rotate(-90 15 15)"/></svg>'}
+function lgvTrainRender(){
+	try{
+		if(location.pathname!=='/'&&location.pathname!=='/home')return
+		const box=document.querySelector('#app .lg-right')||document.querySelector('.lg-right')||document.querySelector('#app .side')
+		if(!box)return
+		const o=lgvTrainLoad();const ids=Object.keys(o).sort((a,b)=>(o[b].t||0)-(o[a].t||0))
+		let card=document.getElementById('lgv-trains')
+		if(!ids.length){
+			if(card)return
+			card=document.createElement('div');card.id='lgv-trains';card.className='card'
+			card.innerHTML='<div class="lgv-t-head">收藏题单</div><div class="lgv-t-empty">打开任意一个题单页，进度就会记在这里（只在本地存，不发请求）。</div>'
+			box.insertBefore(card,box.firstChild);return}
+		if(!card){card=document.createElement('div');card.id='lgv-trains';card.className='card';box.insertBefore(card,box.firstChild)}
+		let h='<div class="lgv-t-head">收藏题单</div>'
+		ids.slice(0,8).forEach((id)=>{
+			const v=o[id];const pc=v.count?Math.min(100,(v.solved/v.count)*100):0
+			const nm=String(v.name||('题单 '+id)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+			h+='<a class="lgv-t-row" href="/training/'+id+'" data-lgv-keep="1">'
+				+lgvRing(pc,v.mode)
+				+'<span class="lgv-t-name">'+nm+'</span>'
+				+'<span class="lgv-t-num">'+(v.solved||0)+'/'+(v.count||0)+'</span></a>'
+		})
+		if(card.dataset.sig!==h){card.dataset.sig=h;card.innerHTML=h}
+	}catch(e){}}
+/*受限页面才挂：正文里出现维护/无权之类的字，才认为是打不开的那一页*/
+function lgvSaver(){
+	try{
+		if(!/^\/(user|article|paste|discuss|problem)\//.test(location.pathname))return
+		if(document.getElementById('lgv-saver'))return
+		const txt=String(document.body?document.body.innerText:'').slice(0,4000)
+		if(!/系统维护|暂不可见|无权访问|没有权限|页面不存在|404/.test(txt))return
+		const a=document.createElement('a')
+		a.id='lgv-saver';a.className='lgv-saver';a.target='_blank';a.rel='noopener'
+		a.href='https://www.luogu.me'+location.pathname
+		a.textContent='在洛谷保存站查看这一页'
+		document.body.appendChild(a)
+	}catch(e){}}
+function lgvHotKey(){
+	if(WIN.__lgvKeys)return;WIN.__lgvKeys=1
+	addEventListener('keydown',(e)=>{
+		try{
+			if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='k'||e.key==='K'||e.key===' '&&false)){
+				e.preventDefault();e.stopPropagation()
+				const p=document.getElementById('lgv-s2')
+				if(p&&p.style.display==='none'){}
+				else{window.__s2&&window.__s2.open()}
+				return}
+			if(e.key==='Escape'&&!e.ctrlKey&&!e.metaKey){
+				if(document.getElementById('lgv-s2')){try{window.__s2.close()}catch(_){}}
+				return}
+		}catch(_){}
+	},true)}
+function lgvExtra(){lgvExtraCss();lgvSaver();lgvTrainHarvest();lgvTrainRender();lgvHotKey()}
+try{WIN.__lgvExtra=lgvExtra;WIN.__lgvTrains=lgvTrainLoad;WIN.__lgvHarvest=lgvTrainHarvest;WIN.__lgvTrainDraw=lgvTrainRender}catch(e){}
+
 function boot(){
 		/*document-start 时标题可能还没解析出来，DOM 就绪后再确认一次*/
 		try{document.addEventListener('DOMContentLoaded',()=>{if(notSitePage()){siteCleanup()
@@ -4954,6 +5075,7 @@ function boot(){
 		try{sbBoot()}catch(e){}
 		try{hhvBind()}catch(e){}
 		try{popWatch()}catch(e){}
+		try{lgvExtra()}catch(e){}
 		if(start())return
 		let n=0;const iv=setInterval(()=>{if(start()||++n>40)clearInterval(iv)},250)}
 /*── 首页面包屑尾巴挂一条「检查更新」：只比脚本头部的 @version。
