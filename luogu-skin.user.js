@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Luogu preference better
 // @namespace    https://www.luogu.com.cn/
-// @version      1.0.1.3.1
+// @version      1.0.2.0.0.3
 // @description  洛谷界面优化：统一 8px 圆角、主题背景图与中景跟随、明暗自动识别、文章页分区分层蒙版、犇犇块级圆角、右下角全局搜索（题目/用户/帖子/文章/比赛/题单）。
 // @author       luogu-skin
 // @match        *://www.luogu.com.cn/*
@@ -22,9 +22,12 @@
 /*
  * 洛谷皮肤：圆角 · 主题壁纸跟随 · 明暗自适应 · 半透明纸色 · 磨砂 · 全局搜索 · 卡片化
  *
- * V1.0.1.3.1：增加了受限页面的保存站入口和首页收藏题单进度卡，优化了搜索的快捷键与整体使用体验
- * V1.0.1.2.0.1：修复了搜索面板长时间停在检索中的bug，优化了搜索的响应速度与结果呈现
- * V1.0.1.1.0.1：修复了搜索一次失败后长时间搜不到东西的bug，优化了搜索结果的加载与恢复体验
+ * V1.0.2.0.0.3：修复了主页收藏题单卡片蒙版丢失的bug，优化了卡片在明暗两种模式下的可读性
+ * V1.0.2.0.0.2：修复了访客首页多出空卡片、编辑器里快捷键抢键和打不开的页面不提示保存站的bug，优化了新增功能的稳定性
+ * V1.0.2.0.0.1：增加了受限页面的保存站入口和首页收藏题单进度卡，优化了搜索的快捷键与整体使用体验
+ * V1.0.1.2.0.1：加快了全屏搜索的收尾速度，优化了搜索结果的响应体验
+ * V1.0.1.1.0.1：调整了搜索的检索方式，优化了搜索结果的数量与准确度
+ * V1.0.1.0.0.2：修复了搜索一次失败后长时间搜不到东西的bug，优化了搜索结果的加载与恢复体验
  * V1.0.1.0.0.1：更换了脚本中不符合洛谷用户协议的实现方式，优化了脚本的运行合规性
  * V1.0.0.1.1.8：修复了关闭毛玻璃后页面半透明部分变成完全透明的bug，优化了毛玻璃开关的切换体验
  * V1.0.0.1.1.7：修复了个性化卡片不能随点击外部和滚动收起的bug，优化了卡片开合的跟随体验
@@ -92,7 +95,7 @@
  */
 ;(function(){'use strict'
 /*带 @grant 时脚本跑在沙箱里，版本号要挂到 unsafeWindow 才查得到*/
-	const VERSION='V1.0.1.3.1';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
+	const VERSION='V1.0.2.0.0.3';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
 /*主站有两套域名：luogu.com.cn 和 luogu.com（.com 在部分地区被 Cloudflare 挡成 451 提示页）。
 	cookie 的 domain 必须落在当前域名下，写死 .com.cn 在 .com 上会被浏览器静默丢掉*/
 	const HOSTNAME=String(location.hostname||'')
@@ -4969,9 +4972,12 @@ function lgvExtraCss(){if(document.getElementById('lgv-x-css'))return
 .lgv-saver:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(0,0,0,.42);text-decoration:none;color:#fff}
 html.lgv-dark .lgv-saver{background:#f5f5f5;color:#111;border-color:rgba(0,0,0,.10)}
 html.lgv-dark .lgv-saver:hover{color:#111}
-#lgv-trains{margin-bottom:1em;overflow:hidden}
-#lgv-trains .lgv-t-head{font-weight:600;font-size:.95em;padding:.55em .9em;opacity:.75;
-  border-bottom:1px solid rgba(var(--lgv-paper,255,255,255),0)}
+#lgv-trains{margin-bottom:1em;overflow:hidden;padding:.4em .6em .6em;
+  background:rgba(255,255,255,.78);border-radius:12px;
+  box-shadow:0 2px 12px rgba(0,0,0,.07);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+html.lgv-dark #lgv-trains,html[data-lcolor-theme="dark"] #lgv-trains{background:rgba(29,32,37,.78)}
+#lgv-trains .lgv-t-head{font-weight:600;font-size:.95em;padding:.45em .5em;opacity:.8;
+  border-bottom:1px solid rgba(127,127,127,.18)}
 #lgv-trains .lgv-t-row{display:flex;align-items:center;gap:.6em;padding:.45em .9em;font-size:.9em;
   text-decoration:none;color:inherit;transition:background .16s ease}
 #lgv-trains .lgv-t-row:hover{background:rgba(127,127,127,.09)}
@@ -5011,22 +5017,28 @@ function lgvRing(pct,mode){
 	return '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="none" stroke="rgba(127,127,127,.22)" stroke-width="3"/><circle cx="15" cy="15" r="13" fill="none" stroke="'+col+'" stroke-width="3" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+(C*(1-pc/100)).toFixed(1)+'" transform="rotate(-90 15 15)"/></svg>'}
 function lgvTrainRender(){
 	try{
-		if(location.pathname!=='/'&&location.pathname!=='/home')return
+		if(location.pathname!=='/'&&location.pathname!=='/home'){
+			/*SPA 换页时右侧栏有时不重建，卡片会跟着挂到题目页/讨论页上去*/
+			const stale=document.getElementById('lgv-trains');if(stale)stale.remove()
+			return}
 		const box=document.querySelector('#app .lg-right')||document.querySelector('.lg-right')||document.querySelector('#app .side')
 		if(!box)return
 		const o=lgvTrainLoad();const ids=Object.keys(o).sort((a,b)=>(o[b].t||0)-(o[a].t||0))
 		let card=document.getElementById('lgv-trains')
 		if(!ids.length){
+			/*没记录时只在登录后给引导；访客首页凭空多一块空卡片只会碍眼*/
+			const logged=!!(document.querySelector('.user-nav')||document.querySelector('a[href^="/user/mine"]'))
+			if(!logged){if(card)card.remove();return}
 			if(card)return
 			card=document.createElement('div');card.id='lgv-trains';card.className='card'
 			card.innerHTML='<div class="lgv-t-head">收藏题单</div><div class="lgv-t-empty">打开任意一个题单页，进度就会记在这里（只在本地存，不发请求）。</div>'
-			box.insertBefore(card,box.firstChild);return}
-		if(!card){card=document.createElement('div');card.id='lgv-trains';card.className='card';box.insertBefore(card,box.firstChild)}
+			box.appendChild(card);return}
+		if(!card){card=document.createElement('div');card.id='lgv-trains';card.className='card';box.appendChild(card)}
 		let h='<div class="lgv-t-head">收藏题单</div>'
 		ids.slice(0,8).forEach((id)=>{
 			const v=o[id];const pc=v.count?Math.min(100,(v.solved/v.count)*100):0
 			const nm=String(v.name||('题单 '+id)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-			h+='<a class="lgv-t-row" href="/training/'+id+'" data-lgv-keep="1">'
+			h+='<a class="lgv-t-row" href="/training/'+id+'">'
 				+lgvRing(pc,v.mode)
 				+'<span class="lgv-t-name">'+nm+'</span>'
 				+'<span class="lgv-t-num">'+(v.solved||0)+'/'+(v.count||0)+'</span></a>'
@@ -5038,8 +5050,11 @@ function lgvSaver(){
 	try{
 		if(!/^\/(user|article|paste|discuss|problem)\//.test(location.pathname))return
 		if(document.getElementById('lgv-saver'))return
-		const txt=String(document.body?document.body.innerText:'').slice(0,4000)
-		if(!/系统维护|暂不可见|无权访问|没有权限|页面不存在|404/.test(txt))return
+		const all=String(document.body?document.body.innerText:'')
+		/*受限页只剩几句话（正文通常 <900 字）；正常文章/讨论里顺嘴提一句「404」「无权访问」不该被当成打不开*/
+		if(all.length>1400)return
+		/*站点真正打不开时，正文是「出错啦 找不到文章」这种短句；「找不到」单独用太宽，配着名词才算*/
+		if(!/系统维护|该内容暂不可见|无权访问|没有权限|页面不存在|该页面不存在|出错啦|找不到(文章|用户|帖子|剪贴板|题目|比赛|题单)|已被删除|不存在该/.test(all))return
 		const a=document.createElement('a')
 		a.id='lgv-saver';a.className='lgv-saver';a.target='_blank';a.rel='noopener'
 		a.href='https://www.luogu.me'+location.pathname
@@ -5050,7 +5065,10 @@ function lgvHotKey(){
 	if(WIN.__lgvKeys)return;WIN.__lgvKeys=1
 	addEventListener('keydown',(e)=>{
 		try{
-			if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='k'||e.key==='K'||e.key===' '&&false)){
+			const el=e.target;const typing=!!(el&&(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName||'')||el.isContentEditable))
+			/*焦点在输入框/编辑器里就不抢：洛谷的 markdown 编辑器把 Ctrl+K 当「插入链接」，Esc 当关弹窗*/
+			if(typing)return
+			if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='k'||e.key==='K')){
 				e.preventDefault();e.stopPropagation()
 				const p=document.getElementById('lgv-s2')
 				if(p&&p.style.display==='none'){}
@@ -5061,8 +5079,14 @@ function lgvHotKey(){
 				return}
 		}catch(_){}
 	},true)}
-function lgvExtra(){lgvExtraCss();lgvSaver();lgvTrainHarvest();lgvTrainRender();lgvHotKey()}
-try{WIN.__lgvExtra=lgvExtra;WIN.__lgvTrains=lgvTrainLoad;WIN.__lgvHarvest=lgvTrainHarvest;WIN.__lgvTrainDraw=lgvTrainRender}catch(e){}
+let LGVE_T=0
+function lgvExtra(force){
+	/*paintPids 在一次换页里会被调好几遍，这里再兜一层节流：1.2 秒内只跑一次，
+	  否则每次都要 JSON.parse 一遍 lgv-trains、查一遍 #app .lg-right。
+	  force 只给调试用（window.__lgvExtra()），正常调用一律节流*/
+	const nw=Date.now();if(!force&&nw-LGVE_T<1200)return;LGVE_T=nw
+	lgvExtraCss();lgvSaver();lgvTrainHarvest();lgvTrainRender();lgvHotKey()}
+try{WIN.__lgvExtra=()=>lgvExtra(1);WIN.__lgvTick=()=>lgvExtra();WIN.__lgvTrains=lgvTrainLoad;WIN.__lgvHarvest=lgvTrainHarvest;WIN.__lgvTrainDraw=lgvTrainRender}catch(e){}
 
 function boot(){
 		/*document-start 时标题可能还没解析出来，DOM 就绪后再确认一次*/
