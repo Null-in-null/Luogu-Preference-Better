@@ -33,16 +33,16 @@ https://raw.githubusercontent.com/Null-in-null/Luogu-Preference-Better/main/luog
 * 受限页面（权限不足、审核中、已删除等）右下角提供「在洛谷保存站查看这一页」的跳转入口
 * 首页提供检查脚本更新的入口
 * 支持 luogu.com.cn 与 luogu.com 两个域名
-* 暗色白块清扫，控制台可用 `\_\_lgvZero()` 自查还有哪些块没压平
+* 暗色白块清扫，控制台可用 `\\\_\\\_lgvZero()` 自查还有哪些块没压平
 
 ## 排障
 
 浏览器控制台里可以直接用：
 
-* `\_\_lgvVer`：当前运行的版本号
-* `\_\_lgvZero()`：列出暗色下仍是白底的元素
-* `\_\_lgvDiag()`：打印当前页面识别到的主题、纸色、毛玻璃状态
-* `\_\_lgvWhite()`：列出被判为需要压平的元素
+* `\\\_\\\_lgvVer`：当前运行的版本号
+* `\\\_\\\_lgvZero()`：列出暗色下仍是白底的元素
+* `\\\_\\\_lgvDiag()`：打印当前页面识别到的主题、纸色、毛玻璃状态
+* `\\\_\\\_lgvWhite()`：列出被判为需要压平的元素
 
 \---
 
@@ -81,16 +81,14 @@ https://raw.githubusercontent.com/Null-in-null/Luogu-Preference-Better/main/luog
 * Restricted pages (insufficient permission, under review, deleted, etc.) get a "view this page on the Luogu archive site" link at the bottom right
 * An update-check entry on the home page
 * Supports both luogu.com.cn and luogu.com
-* Dark-mode white-block sweep; use `\_\_lgvZero()` in the console to find blocks that are still not flattened
+* Dark-mode white-block sweep; use `\\\_\\\_lgvZero()` in the console to find blocks that are still not flattened
 
 ## Troubleshooting
 
 Available in the browser console:
 
-* `\_\_lgvVer` — the version currently running
-* `\_\_lgvZero()` — list elements that are still white in dark mode
-* `\_\_lgvDiag()` — print the detected theme, paper color and frosted-glass state
-* `\_\_lgvWhite()` — list elements classified as needing flattening
-
-
+* `\\\_\\\_lgvVer` — the version currently running
+* `\\\_\\\_lgvZero()` — list elements that are still white in dark mode
+* `\\\_\\\_lgvDiag()` — print the detected theme, paper color and frosted-glass state
+* `\\\_\\\_lgvWhite()` — list elements classified as needing flattening
 
