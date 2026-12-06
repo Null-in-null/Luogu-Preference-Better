@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Luogu preference better
 // @namespace    https://www.luogu.com.cn/
-// @version      1.0.3.0.0.2
+// @version      1.0.3.0.0.3
 // @description  洛谷界面优化：统一 8px 圆角、主题背景图与中景跟随、明暗自动识别、文章页分区分层蒙版、犇犇块级圆角、右下角全局搜索（题目/用户/帖子/文章/比赛/题单）。
 // @author       luogu-skin
 // @match        *://www.luogu.com.cn/*
@@ -22,6 +22,7 @@
 /*
  * 洛谷皮肤：圆角 · 主题壁纸跟随 · 明暗自适应 · 半透明纸色 · 磨砂 · 全局搜索 · 卡片化
  *
+ * V1.0.3.0.0.3：修复了比赛等级分趋势图悬停框位置跑偏和文字散开的bug
  * V1.0.3.0.0.2：修复了个人中心下拉菜单点不动的bug（悬停用户卡和菜单被一起隐藏）
  * V1.0.3.0.0.1：修复了主页收藏题单卡片没有透明度和蒙版丢失的bug，增加了自动同步已收藏题单列表的功能
  * V1.0.2.0.0.2：修复了访客首页多出空卡片、编辑器里快捷键抢键和打不开的页面不提示保存站的bug，优化了新增功能的稳定性
@@ -96,7 +97,7 @@
  */
 ;(function(){'use strict'
 /*带 @grant 时脚本跑在沙箱里，版本号要挂到 unsafeWindow 才查得到*/
-	const VERSION='V1.0.3.0.0.2';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
+	const VERSION='V1.0.3.0.0.3';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
 /*主站有两套域名：luogu.com.cn 和 luogu.com（.com 在部分地区被 Cloudflare 挡成 451 提示页）。
 	cookie 的 domain 必须落在当前域名下，写死 .com.cn 在 .com 上会被浏览器静默丢掉*/
 	const HOSTNAME=String(location.hostname||'')
@@ -291,7 +292,9 @@
  html.lgv-dark .lg-index-stat,html.lgv-dark .lg-article.lg-index-stat{
 	background:rgba(var(--lgv-paper),.55)!important;
 	backdrop-filter:blur(14px) saturate(1.2)!important;-webkit-backdrop-filter:blur(14px) saturate(1.2)!important}
- html.lgv-dark .lg-index-stat .highcharts-container{border-radius:6px;overflow:hidden}
+ html.lgv-dark .lg-index-stat .highcharts-container{border-radius:6px}
+ /*图表容器一律不许裁：Highcharts 的悬停框画在容器里，容器的 overflow:hidden 会把框切掉一块，
+   看起来就是「框跑偏、几个字散在外头」。只留着播放器那种真要裁的*/
  /*悬停跟随鼠标那块浮层：底色由 tooltip 自己的 <rect fill> 画（Highcharts 默认 rgba(247,247,247,.85)），
 	不属于「表格背景」，所以只压 .highcharts-background 时它照样白。各种结构一并覆盖。*/
  html.lgv-dark .highcharts-tooltip rect,html.lgv-dark .highcharts-tooltip .highcharts-tooltip-box,
@@ -303,6 +306,15 @@
  /*useHTML 的 tooltip 是 div，颜色在 style 上*/
  html.lgv-dark .highcharts-tooltip-container,html.lgv-dark div.highcharts-tooltip{
 	background:rgba(29,32,37,.97)!important;border-color:rgba(255,255,255,.18)!important;color:#f2f2f2!important}
+ /*图表悬停框（Highcharts）：位置是它自己按 left/top 或 SVG transform 算的，
+  我们只许改颜色，不许动定位、不许裁容器、不许加滤镜——一碰就错位。
+  SVG 版（g.highcharts-tooltip 带 transform）不能设 transform:none，那是它的坐标；
+  只有 useHTML 的 div 版可以清掉外来 transform。*/
+ .highcharts-container,.highcharts-container svg,.highcharts-container .highcharts-tooltip{overflow:visible!important}
+ /*不设 transform:none——useHTML 的 tooltip 有的版本也靠 transform 定位，清了就整块跑偏。
+  只保证它不被滤镜糊、不换行、不被压层*/.highcharts-tooltip-container,div.highcharts-tooltip{filter:none!important;backdrop-filter:none!important;
+  white-space:nowrap!important;word-break:keep-all!important;letter-spacing:normal!important;z-index:9!important}
+ .highcharts-tooltip text,.highcharts-tooltip tspan{letter-spacing:normal!important;word-spacing:normal!important;text-shadow:none!important}
  html.lgv-glass.lgv-dark footer,html.lgv-glass.lgv-dark .lfe-footer,html.lgv-glass-all.lgv-dark footer,html.lgv-glass-all.lgv-dark .lfe-footer{backdrop-filter:blur(var(--lgv-band-br,
 	14px))!important;-webkit-backdrop-filter:blur(var(--lgv-band-br,14px))!important}
 	/*最下方那块原本是纯白的：直接把这块自己的底色改成 35% 不透明度（不叠蒙版），开毛玻璃时这块自己糊*/
