@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Luogu preference better
 // @namespace    https://www.luogu.com.cn/
-// @version      1.0.2.0.0.3
+// @version      1.0.3.0.0.2
 // @description  洛谷界面优化：统一 8px 圆角、主题背景图与中景跟随、明暗自动识别、文章页分区分层蒙版、犇犇块级圆角、右下角全局搜索（题目/用户/帖子/文章/比赛/题单）。
 // @author       luogu-skin
 // @match        *://www.luogu.com.cn/*
@@ -22,7 +22,8 @@
 /*
  * 洛谷皮肤：圆角 · 主题壁纸跟随 · 明暗自适应 · 半透明纸色 · 磨砂 · 全局搜索 · 卡片化
  *
- * V1.0.2.0.0.3：修复了主页收藏题单卡片蒙版丢失的bug，优化了卡片在明暗两种模式下的可读性
+ * V1.0.3.0.0.2：修复了个人中心下拉菜单点不动的bug（悬停用户卡和菜单被一起隐藏）
+ * V1.0.3.0.0.1：修复了主页收藏题单卡片没有透明度和蒙版丢失的bug，增加了自动同步已收藏题单列表的功能
  * V1.0.2.0.0.2：修复了访客首页多出空卡片、编辑器里快捷键抢键和打不开的页面不提示保存站的bug，优化了新增功能的稳定性
  * V1.0.2.0.0.1：增加了受限页面的保存站入口和首页收藏题单进度卡，优化了搜索的快捷键与整体使用体验
  * V1.0.1.2.0.1：加快了全屏搜索的收尾速度，优化了搜索结果的响应体验
@@ -95,7 +96,7 @@
  */
 ;(function(){'use strict'
 /*带 @grant 时脚本跑在沙箱里，版本号要挂到 unsafeWindow 才查得到*/
-	const VERSION='V1.0.2.0.0.3';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
+	const VERSION='V1.0.3.0.0.2';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
 /*主站有两套域名：luogu.com.cn 和 luogu.com（.com 在部分地区被 Cloudflare 挡成 451 提示页）。
 	cookie 的 domain 必须落在当前域名下，写死 .com.cn 在 .com 上会被浏览器静默丢掉*/
 	const HOSTNAME=String(location.hostname||'')
@@ -219,7 +220,9 @@
  .lgv-cmark{position:absolute;right:-5px;top:-5px;width:15px;height:15px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:10px;line-height:1;font-weight:700;
  color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.9);pointer-events:none;z-index:3} .lgv-cmark.lgv-ok{background:#52c41a}
 	.lgv-cmark.lgv-team{background:#b9b9b9}
-	/*隐藏站点自带的悬浮用户卡*/ .l-card.float-card{display:none!important;visibility:hidden!important;pointer-events:none!important}
+	/*站点那套「用户名片」浮层：交给 JS 判定后打 .lgv-ycard 再隐藏。
+  不能在这里一刀切——个人中心下拉同样带 .float-card，一刀切会把它也点不动*/
+.l-card.float-card.lgv-ycard{display:none!important;visibility:hidden!important;pointer-events:none!important}
 	.dropdown.shown:has(>.l-card.float-card){display:none!important}
 	/*蒙版单独一层：盖在主题背景图之上、内容之下，只调透明度不改颜色*/ html.lgv-mask body{position:relative}
 	/*蒙版只盖正文一条；用真元素，body::before 当 backdrop 根取不到壁纸*/ #lgv-band{display:none}
@@ -2778,18 +2781,31 @@ html.lgv-dark body #lgv-uc-btns .lgv-uc-dm{background:rgba(255,255,255,.08);colo
 			if(t.closest('a[href^="/user/"]'))return
 			ucSuppress=Date.now()+400
 			ucHide()},true)
+		/*只压站点那张「用户名片」：要有用户链接、不在顶栏里、也不是那种点开就有
+		  「我的主页/退出登录」的下拉。个人中心下拉同样挂 .float-card，之前一刀切连它一起压了，
+		  表现就是头像点下去没反应*/
+		const LGV_MENU_W=/退出登录|我的主页|个人设置|我的消息|消息中心|我的钱包|个人中心|切换账号|我的博客|我的收藏/
+		function lgvIsUserCard(n){
+			if(!n||n.nodeType!==1)return false
+			if(n.id==='lgv-ucard')return false
+			if(n.closest&&n.closest('.user-nav,.lg-nav,.lg-right'))return false
+			const t=(n.textContent||'');if(LGV_MENU_W.test(t))return false
+			const looks=n.matches&&(n.matches('div[class*="user-card"],div[class*="usercard"],div[class*="userCard"],div[class*="hover-card"]')
+				||n.classList.contains('float-card'))
+			if(!looks)return false
+			return !!(n.querySelector&&n.querySelector('a[href^="/user/"]'))}
 		const kill=()=>{
-			document.querySelectorAll('div[class*="user-card"],div[class*="usercard"],div[class*="userCard"],div[class*="hover-card"]').forEach((n)=>{
-				if(n.id!=='lgv-ucard')n.style.setProperty('display','none','important')})
+			document.querySelectorAll('.float-card,div[class*="user-card"],div[class*="usercard"],div[class*="userCard"],div[class*="hover-card"]').forEach((n)=>{
+				if(lgvIsUserCard(n))n.classList.add('lgv-ycard')})
 		}
 		kill()
 		try{
 			const mo=new MutationObserver((list)=>{
 				for(const m of list){
 					for(const n of m.addedNodes){if(n.nodeType!==1)continue
-						if(n.classList&&n.classList.contains('float-card'))n.style.setProperty('display','none','important')
+						if(lgvIsUserCard(n))n.classList.add('lgv-ycard')
 						const inner=n.querySelector&&n.querySelector('.float-card')
-						if(inner)inner.style.setProperty('display','none','important')}
+						if(inner&&lgvIsUserCard(inner))inner.classList.add('lgv-ycard')}
 				}
 			})
 			mo.observe(document.body,{childList:true,subtree:true})}catch(e){}
@@ -4973,9 +4989,14 @@ function lgvExtraCss(){if(document.getElementById('lgv-x-css'))return
 html.lgv-dark .lgv-saver{background:#f5f5f5;color:#111;border-color:rgba(0,0,0,.10)}
 html.lgv-dark .lgv-saver:hover{color:#111}
 #lgv-trains{margin-bottom:1em;overflow:hidden;padding:.4em .6em .6em;
-  background:rgba(255,255,255,.78);border-radius:12px;
+  /*跟着脚本的纸色走：--lgv-paper 在 :root 是 255,255,255、在 html.lgv-dark 是 29,32,37，
+    这样壁纸透得出来、明暗自动切，不用再写两套死色*/
+  background:rgba(var(--lgv-paper,255,255,255),.72);border-radius:12px;
   box-shadow:0 2px 12px rgba(0,0,0,.07);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-html.lgv-dark #lgv-trains,html[data-lcolor-theme="dark"] #lgv-trains{background:rgba(29,32,37,.78)}
+#lgv-trains .lgv-t-sync{display:flex;align-items:center;gap:.4em;padding:.2em .9em .35em;font-size:.78em;opacity:.55}
+#lgv-trains .lgv-t-sync a{color:inherit;text-decoration:underline;cursor:pointer}
+#lgv-trains .lgv-t-sync a:hover{opacity:.8}
+#lgv-trains .lgv-t-sync.busy a{opacity:.4;pointer-events:none}
 #lgv-trains .lgv-t-head{font-weight:600;font-size:.95em;padding:.45em .5em;opacity:.8;
   border-bottom:1px solid rgba(127,127,127,.18)}
 #lgv-trains .lgv-t-row{display:flex;align-items:center;gap:.6em;padding:.45em .9em;font-size:.9em;
@@ -4989,6 +5010,58 @@ html[data-lcolor-theme="dark"] #lgv-trains .lgv-t-row:hover{background:rgba(255,
 		document.head.appendChild(st)}catch(e){}}
 function lgvTrainLoad(){try{return JSON.parse(localStorage.getItem(TRAINS_KEY)||'{}')||{}}catch(e){return {}}}
 function lgvTrainSave(o){try{localStorage.setItem(TRAINS_KEY,JSON.stringify(o))}catch(e){}}
+const TRAINS_T='lgv-trains-sync'
+function lgvCurUid(){
+	try{
+		const c=document.getElementById('lentille-context')
+		if(c){const j=JSON.parse(c.textContent||'{}');const d=j.currentData||j.data||j
+			const u=(d.currentUser&&d.currentUser.uid)||(d.user&&d.user.uid);if(u)return +u}
+	}catch(e){}
+	try{
+		const a=document.querySelector('.user-nav a[href^="/user/"],a[href^="/user/"][data-uid]')
+		const m=a&&(a.getAttribute('href')||'').match(/\/user\/(\d+)/);if(m)return +m[1]
+	}catch(e){}
+	return 0
+}
+/*把「我收藏的题单」列表同步进本地：只读一次 /user/{uid}?tab=training，6 小时一次，
+  拿不到（没登录、没收藏）就安静地什么都不做——不重试、不轮询*/
+function lgvTrainSync(force){
+	const uid=lgvCurUid();if(!uid)return Promise.resolve(0)
+	const now=Date.now()
+	let last=0;try{last=+(localStorage.getItem(TRAINS_T)||0)}catch(e){}
+	if(!force&&now-last<6*3600e3)return Promise.resolve(0)
+	return fetch('/user/'+uid+'?tab=training',{credentials:'include'})
+		.then((r)=>r.ok?r.text():'')
+		.then((t)=>{
+			if(!t||t.length<300)return 0
+			const doc=new DOMParser().parseFromString(t,'text/html')
+			const o=lgvTrainLoad();let added=0
+			doc.querySelectorAll('a[href^="/training/"]').forEach((a)=>{
+				const m=(a.getAttribute('href')||'').match(/^\/training\/(\d+)/);if(!m)return
+				const id=m[1],name=String(a.textContent||'').trim().slice(0,42)
+				if(!name)return
+				if(!o[id]){o[id]={name:name,count:0,solved:0,mode:0,t:now-1};added++}
+				else if(!o[id].name)o[id].name=name
+			})
+			if(added)lgvTrainSave(o)
+			try{localStorage.setItem(TRAINS_T,String(now))}catch(e){}
+			return added
+		}).catch(()=>0)
+}
+function lgvSyncBind(){
+	if(WIN.__lgvSyncBind)return;WIN.__lgvSyncBind=1
+	document.addEventListener('click',(e)=>{
+		const a=e.target&&e.target.closest&&e.target.closest('#lgv-trains .lgv-t-sync a')
+		if(!a)return
+		e.preventDefault();e.stopPropagation()
+		const box=a.closest('.lgv-t-sync');if(box)box.classList.add('busy')
+		lgvTrainSync(1).then((n)=>{
+			const c=document.getElementById('lgv-trains');if(c)c.dataset.sig=''
+			lgvTrainRender()
+			if(!n)lgvTrainRender()
+		})
+	},true)
+}
 /*题单页读一次 lentille-context，只读不请求；没登录或私人题单读不到就跳过*/
 function lgvTrainHarvest(){
 	try{
@@ -5034,14 +5107,18 @@ function lgvTrainRender(){
 			card.innerHTML='<div class="lgv-t-head">收藏题单</div><div class="lgv-t-empty">打开任意一个题单页，进度就会记在这里（只在本地存，不发请求）。</div>'
 			box.appendChild(card);return}
 		if(!card){card=document.createElement('div');card.id='lgv-trains';card.className='card';box.appendChild(card)}
+		let st='';try{st=+(localStorage.getItem(TRAINS_T)||0)}catch(e){}
+		const ago=st?(Date.now()-st<36e5?Math.max(1,Math.round((Date.now()-st)/6e4))+' 分钟前':Math.round((Date.now()-st)/36e5)+' 小时前'):'还没同步过'
 		let h='<div class="lgv-t-head">收藏题单</div>'
+			+'<div class="lgv-t-sync">已同步 '+ids.length+' 个 · '+ago+' · <a role="button">立即同步</a></div>'
 		ids.slice(0,8).forEach((id)=>{
 			const v=o[id];const pc=v.count?Math.min(100,(v.solved/v.count)*100):0
 			const nm=String(v.name||('题单 '+id)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+			const num=v.count?(v.solved||0)+'/'+v.count:'待记录'
 			h+='<a class="lgv-t-row" href="/training/'+id+'">'
 				+lgvRing(pc,v.mode)
 				+'<span class="lgv-t-name">'+nm+'</span>'
-				+'<span class="lgv-t-num">'+(v.solved||0)+'/'+(v.count||0)+'</span></a>'
+				+'<span class="lgv-t-num">'+num+'</span></a>'
 		})
 		if(card.dataset.sig!==h){card.dataset.sig=h;card.innerHTML=h}
 	}catch(e){}}
@@ -5085,8 +5162,8 @@ function lgvExtra(force){
 	  否则每次都要 JSON.parse 一遍 lgv-trains、查一遍 #app .lg-right。
 	  force 只给调试用（window.__lgvExtra()），正常调用一律节流*/
 	const nw=Date.now();if(!force&&nw-LGVE_T<1200)return;LGVE_T=nw
-	lgvExtraCss();lgvSaver();lgvTrainHarvest();lgvTrainRender();lgvHotKey()}
-try{WIN.__lgvExtra=()=>lgvExtra(1);WIN.__lgvTick=()=>lgvExtra();WIN.__lgvTrains=lgvTrainLoad;WIN.__lgvHarvest=lgvTrainHarvest;WIN.__lgvTrainDraw=lgvTrainRender}catch(e){}
+	lgvExtraCss();lgvSaver();lgvSyncBind();lgvTrainHarvest();lgvTrainSync();lgvTrainRender();lgvHotKey()}
+try{WIN.__lgvExtra=()=>lgvExtra(1);WIN.__lgvTick=()=>lgvExtra();WIN.__lgvTrains=lgvTrainLoad;WIN.__lgvHarvest=lgvTrainHarvest;WIN.__lgvSync=lgvTrainSync;WIN.__lgvUid=lgvCurUid;WIN.__lgvTrainDraw=lgvTrainRender}catch(e){}
 
 function boot(){
 		/*document-start 时标题可能还没解析出来，DOM 就绪后再确认一次*/
