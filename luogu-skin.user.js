@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Luogu preference better
 // @namespace    https://www.luogu.com.cn/
-// @version      1.0.3.0.0.4
+// @version      1.0.3.0.0.5
 // @description  洛谷界面优化：统一 8px 圆角、主题背景图与中景跟随、明暗自动识别、文章页分区分层蒙版、犇犇块级圆角、右下角全局搜索（题目/用户/帖子/文章/比赛/题单）。
 // @author       luogu-skin
 // @match        *://www.luogu.com.cn/*
@@ -22,6 +22,7 @@
 /*
  * 洛谷皮肤：圆角 · 主题壁纸跟随 · 明暗自适应 · 半透明纸色 · 磨砂 · 全局搜索 · 卡片化
  *
+ * V1.0.3.0.0.5：修复了鼠标悬停做题趋势表时卡死的bug（悬停浮层与热力图卡不再挂毛玻璃）
  * V1.0.3.0.0.4：修复了页面变卡的问题（用户卡判定不再整树读文本、兜底扫描降频、题单卡不再恒定模糊），优化了滚动与点击的响应
  * V1.0.3.0.0.2：修复了个人中心下拉菜单点不动的bug（悬停用户卡和菜单被一起隐藏）
  * V1.0.3.0.0.1：修复了主页收藏题单卡片没有透明度和蒙版丢失的bug，增加了自动同步已收藏题单列表的功能
@@ -97,7 +98,7 @@
  */
 ;(function(){'use strict'
 /*带 @grant 时脚本跑在沙箱里，版本号要挂到 unsafeWindow 才查得到*/
-	const VERSION='V1.0.3.0.0.4';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
+	const VERSION='V1.0.3.0.0.5';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
 /*主站有两套域名：luogu.com.cn 和 luogu.com（.com 在部分地区被 Cloudflare 挡成 451 提示页）。
 	cookie 的 domain 必须落在当前域名下，写死 .com.cn 在 .com 上会被浏览器静默丢掉*/
 	const HOSTNAME=String(location.hostname||'')
@@ -306,6 +307,12 @@
  /*useHTML 的 tooltip 是 div，颜色在 style 上*/
  html.lgv-dark .highcharts-tooltip-container,html.lgv-dark div.highcharts-tooltip{
 	background:rgba(29,32,37,.97)!important;border-color:rgba(255,255,255,.18)!important;color:#f2f2f2!important}
+ /*所有跟随鼠标的悬停浮层：它们每帧都在挪位置，背后再挂一层 blur 就是每帧重算模糊，
+  低端机上悬停一下就卡死。统一摘掉滤镜，颜色交给站点自己*/
+ [class*="tooltip"],[class*="popper"],[class*="tip-"],[class*="-tip"],[class*="popup"]{filter:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ /*做题趋势表（热力图，一年 365 个格子）：整卡不挂模糊，省掉这块大面积合成*/
+ #app .lk-card,.lk-card{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
  /*图表悬停框（Highcharts）：位置是它自己按 left/top 或 SVG transform 算的，
   我们只许改颜色，不许动定位、不许裁容器、不许加滤镜——一碰就错位。
   SVG 版（g.highcharts-tooltip 带 transform）不能设 transform:none，那是它的坐标；
@@ -4164,6 +4171,8 @@ html.lgv-dark .lgv-s2-pid[data-lgv-d="7"]{--lgv-hl:#ce8ee8} html.lgv-dark .lgv-s
 		return out.slice(0,30)}
 /*玻璃开时把站点纸色内层压平*/function flattenGlass(){const root=document.documentElement;const on=root.classList.contains('lgv-glass-all')||root.classList.contains('lgv-glass')
 		document.querySelectorAll('.main-container .l-card *').forEach((el)=>{if(el.closest('#lgv-search,#lgv-s2,#lgv-s2-mask,#lgv-ucard,.lgv-s2-cat'))return
+			/*热力图格子的底色是数据本身（深浅=当天做题量），压平就整张图变白，且 365 次重算没必要*/
+			if(el.closest&&el.closest('.lk-card'))return
 			if(el.classList.contains('lgv-chip'))return
 			const had=el.hasAttribute('data-lgv-bg0')
 			if(!on){if(had){/*还原到打标记前那一刻的内联值，不能一删了之——站点自己写的那条被删掉就是一块透明*/
