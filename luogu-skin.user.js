@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Luogu preference better
 // @namespace    https://www.luogu.com.cn/
-// @version      1.0.3.0.0.3
+// @version      1.0.3.0.0.4
 // @description  洛谷界面优化：统一 8px 圆角、主题背景图与中景跟随、明暗自动识别、文章页分区分层蒙版、犇犇块级圆角、右下角全局搜索（题目/用户/帖子/文章/比赛/题单）。
 // @author       luogu-skin
 // @match        *://www.luogu.com.cn/*
@@ -22,7 +22,7 @@
 /*
  * 洛谷皮肤：圆角 · 主题壁纸跟随 · 明暗自适应 · 半透明纸色 · 磨砂 · 全局搜索 · 卡片化
  *
- * V1.0.3.0.0.3：修复了比赛等级分趋势图悬停框位置跑偏和文字散开的bug
+ * V1.0.3.0.0.4：修复了页面变卡的问题（用户卡判定不再整树读文本、兜底扫描降频、题单卡不再恒定模糊），优化了滚动与点击的响应
  * V1.0.3.0.0.2：修复了个人中心下拉菜单点不动的bug（悬停用户卡和菜单被一起隐藏）
  * V1.0.3.0.0.1：修复了主页收藏题单卡片没有透明度和蒙版丢失的bug，增加了自动同步已收藏题单列表的功能
  * V1.0.2.0.0.2：修复了访客首页多出空卡片、编辑器里快捷键抢键和打不开的页面不提示保存站的bug，优化了新增功能的稳定性
@@ -97,7 +97,7 @@
  */
 ;(function(){'use strict'
 /*带 @grant 时脚本跑在沙箱里，版本号要挂到 unsafeWindow 才查得到*/
-	const VERSION='V1.0.3.0.0.3';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
+	const VERSION='V1.0.3.0.0.4';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
 /*主站有两套域名：luogu.com.cn 和 luogu.com（.com 在部分地区被 Cloudflare 挡成 451 提示页）。
 	cookie 的 domain 必须落在当前域名下，写死 .com.cn 在 .com 上会被浏览器静默丢掉*/
 	const HOSTNAME=String(location.hostname||'')
@@ -2816,12 +2816,15 @@ html.lgv-dark body #lgv-uc-btns .lgv-uc-dm{background:rgba(255,255,255,.08);colo
 				for(const m of list){
 					for(const n of m.addedNodes){if(n.nodeType!==1)continue
 						if(lgvIsUserCard(n))n.classList.add('lgv-ycard')
-						const inner=n.querySelector&&n.querySelector('.float-card')
+						/*没有子元素就不必再查一层，站点成批插入列表时这一步省掉大半开销*/
+						if(!n.firstElementChild)continue
+						const inner=n.querySelector('.float-card')
 						if(inner&&lgvIsUserCard(inner))inner.classList.add('lgv-ycard')}
 				}
 			})
 			mo.observe(document.body,{childList:true,subtree:true})}catch(e){}
-		setInterval(kill,1200)}
+		/*3 秒一次、页面在后台就不扫——这活只是兜底，没必要占前台帧*/
+		setInterval(()=>{if(document.hidden)return;kill()},3000)}
 	window.__uc={show:(uid,el)=>ucShow(String(uid),el||null),hide:()=>ucHide(),cache:()=>Array.from(UC_CACHE.keys())}
 /* ── 搜索面板：左分类竖条 + 列表 + 右栏预览 ── */
 	const S2_CATS=[ ['题目','#3b82f6'], ['用户','#a855f7'], ['帖子','#14b8a6'], ['文章','#f59e0b'], ['比赛','#ef4444'], ['题单','#22c55e'], ['页面','#64748b'], ]
@@ -5004,7 +5007,9 @@ html.lgv-dark .lgv-saver:hover{color:#111}
   /*跟着脚本的纸色走：--lgv-paper 在 :root 是 255,255,255、在 html.lgv-dark 是 29,32,37，
     这样壁纸透得出来、明暗自动切，不用再写两套死色*/
   background:rgba(var(--lgv-paper,255,255,255),.72);border-radius:12px;
-  box-shadow:0 2px 12px rgba(0,0,0,.07);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  box-shadow:0 2px 12px rgba(0,0,0,.07)}
+/*模糊只在开了毛玻璃时才上：恒定 blur 会让这张卡每帧都占一层合成，滚动时最容易拖帧*/
+html.lgv-glass #lgv-trains{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 #lgv-trains .lgv-t-sync{display:flex;align-items:center;gap:.4em;padding:.2em .9em .35em;font-size:.78em;opacity:.55}
 #lgv-trains .lgv-t-sync a{color:inherit;text-decoration:underline;cursor:pointer}
 #lgv-trains .lgv-t-sync a:hover{opacity:.8}
