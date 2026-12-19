@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Luogu preference better
 // @namespace    https://www.luogu.com.cn/
-// @version      1.0.3.0.0.5
+// @version      1.0.3.0.0.6
 // @description  洛谷界面优化：统一 8px 圆角、主题背景图与中景跟随、明暗自动识别、文章页分区分层蒙版、犇犇块级圆角、右下角全局搜索（题目/用户/帖子/文章/比赛/题单）。
 // @author       luogu-skin
 // @match        *://www.luogu.com.cn/*
@@ -22,6 +22,7 @@
 /*
  * 洛谷皮肤：圆角 · 主题壁纸跟随 · 明暗自适应 · 半透明纸色 · 磨砂 · 全局搜索 · 卡片化
  *
+ * V1.0.3.0.0.6：修复了输入框打字时透明度闪烁的bug，优化了悬停比赛板块时的性能（降频整页清扫、去掉全文档样式监听）
  * V1.0.3.0.0.5：修复了鼠标悬停做题趋势表时卡死的bug（悬停浮层与热力图卡不再挂毛玻璃）
  * V1.0.3.0.0.4：修复了页面变卡的问题（用户卡判定不再整树读文本、兜底扫描降频、题单卡不再恒定模糊），优化了滚动与点击的响应
  * V1.0.3.0.0.2：修复了个人中心下拉菜单点不动的bug（悬停用户卡和菜单被一起隐藏）
@@ -98,7 +99,7 @@
  */
 ;(function(){'use strict'
 /*带 @grant 时脚本跑在沙箱里，版本号要挂到 unsafeWindow 才查得到*/
-	const VERSION='V1.0.3.0.0.5';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
+	const VERSION='V1.0.3.0.0.6';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
 /*主站有两套域名：luogu.com.cn 和 luogu.com（.com 在部分地区被 Cloudflare 挡成 451 提示页）。
 	cookie 的 domain 必须落在当前域名下，写死 .com.cn 在 .com 上会被浏览器静默丢掉*/
 	const HOSTNAME=String(location.hostname||'')
@@ -307,6 +308,9 @@
  /*useHTML 的 tooltip 是 div，颜色在 style 上*/
  html.lgv-dark .highcharts-tooltip-container,html.lgv-dark div.highcharts-tooltip{
 	background:rgba(29,32,37,.97)!important;border-color:rgba(255,255,255,.18)!important;color:#f2f2f2!important}
+ /*带输入框的卡不要过渡：站点常给卡片挂 transition:background-color，底色一动就是一段渐亮渐暗，
+  看起来跟透明度在闪一样。输入卡只认一个稳定底色*/
+ .l-card:has(textarea),.l-card:has(input){transition:none!important}
  /*所有跟随鼠标的悬停浮层：它们每帧都在挪位置，背后再挂一层 blur 就是每帧重算模糊，
   低端机上悬停一下就卡死。统一摘掉滤镜，颜色交给站点自己*/
  [class*="tooltip"],[class*="popper"],[class*="tip-"],[class*="-tip"],[class*="popup"]{filter:none!important;
@@ -4171,6 +4175,11 @@ html.lgv-dark .lgv-s2-pid[data-lgv-d="7"]{--lgv-hl:#ce8ee8} html.lgv-dark .lgv-s
 		return out.slice(0,30)}
 /*玻璃开时把站点纸色内层压平*/function flattenGlass(){const root=document.documentElement;const on=root.classList.contains('lgv-glass-all')||root.classList.contains('lgv-glass')
 		document.querySelectorAll('.main-container .l-card *').forEach((el)=>{if(el.closest('#lgv-search,#lgv-s2,#lgv-s2-mask,#lgv-ucard,.lgv-s2-cat'))return
+			/*带输入框的卡（评论框、编辑区）整张都别压：压平后 paintCards 又按 hasInput 给它上底色，
+			  两头每 1.2 秒抢一次，打字时就是一片透明度闪烁。注意要往上找卡——
+			  被压的是卡的内层，它并不在 textarea 里，往下找是找不到的*/
+			{const lk=el.closest('.l-card')
+			if(lk&&lk.querySelector('textarea,input,.cm-editor,.CodeMirror'))return}
 			/*热力图格子的底色是数据本身（深浅=当天做题量），压平就整张图变白，且 365 次重算没必要*/
 			if(el.closest&&el.closest('.lk-card'))return
 			if(el.classList.contains('lgv-chip'))return
@@ -4534,8 +4543,11 @@ const HHV_SKIP='#lgv-search,#lgv-s2,#lgv-ucard,#lgv-upd,#lgv-tip,.lgv-tip,.lgv-s
 		return out.slice(0,40)}
 	function hhvSweepSoon(){
 		if(hhvSweepT)return
+		/*全页扫一遍要读所有元素的 computed 和 rect，很重。站点倒计时/列表每秒都在改 DOM，
+		  800ms 一次等于常驻重算——改成 3 秒一次，页面在后台不扫*/
 		hhvSweepT=setTimeout(()=>{hhvSweepT=0
-			try{hhvSweep()}catch(e){}},800)}
+			if(document.hidden)return
+			try{hhvSweep()}catch(e){}},3000)}
 	let hhvBound=0
 /*点开才出现的浮层（站点「个性化」那类）：DOM 是点开当帧才插进来的，它自己的暗色要等主题配置，
 	中间这三秒就是一整块白。这里不猜类名，只看形态：fixed/高 z-index、够大、底色是亮的或带图，
@@ -4570,9 +4582,9 @@ const HHV_SKIP='#lgv-search,#lgv-s2,#lgv-ucard,#lgv-upd,#lgv-tip,.lgv-tip,.lgv-s
 			const mo=new MutationObserver((list)=>{
 				for(const m of list){
 					if(m.type==='childList'){for(const n of m.addedNodes)if(n.nodeType===1)popSoon(n)}
-					else if(m.type==='attributes'&&m.target&&m.target.nodeType===1)popSoon(m.target)}
+				}
 			})
-			mo.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']})
+			mo.observe(document.body,{childList:true,subtree:true})
 		}catch(e){}
 		/*亮色时把标记撤掉，别留着下次暗色里显得突兀*/
 		setInterval(()=>{try{
@@ -4727,6 +4739,9 @@ const HHV_SKIP='#lgv-search,#lgv-s2,#lgv-ucard,#lgv-upd,#lgv-tip,.lgv-tip,.lgv-s
 			if(!el.classList.contains('lgv-opq'))el.classList.add('lgv-opq')
 			el.classList.toggle('lgv-nb',from==='before'||frosted)
 			const hasInput=!!el.querySelector('textarea,input:not([type=checkbox]):not([type=radio]),[contenteditable="true"],.cm-editor,.CodeMirror')
+			/*带输入框的卡：同一档明暗下只认第一次算出来的底色，之后一律不再重写。
+			  原先每轮 lgvExtra 都可能判一次 hasInput，来回切 T.input / T.card，打字时就是闪*/
+			if(hasInput){const k=dark?'d':'l';if(el.getAttribute('data-lgv-inp')===k)return;el.setAttribute('data-lgv-inp',k)}
 			const want= document.documentElement.classList.contains('lgv-glass-all')&&from==='before'?'transparent':art?T.article:hasInput?T.input:T.card
 			if(el.style.getPropertyValue('background-color')!==want)el.style.setProperty('background-color',want,'important')})
 		try{flattenGlass()}catch(e){}
