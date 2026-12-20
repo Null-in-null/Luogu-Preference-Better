@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Luogu preference better
 // @namespace    https://www.luogu.com.cn/
-// @version      1.0.3.0.1.1
+// @version      1.0.3.0.1.2
 // @description  洛谷界面优化：统一 8px 圆角、主题背景图与中景跟随、明暗自动识别、文章页分区分层蒙版、犇犇块级圆角、右下角全局搜索（题目/用户/帖子/文章/比赛/题单）。
 // @author       luogu-skin
 // @match        *://www.luogu.com.cn/*
@@ -22,6 +22,7 @@
 /*
  * 洛谷皮肤：圆角 · 主题壁纸跟随 · 明暗自适应 · 半透明纸色 · 磨砂 · 全局搜索 · 卡片化
  *
+ * V1.0.3.0.1.2：修复了主题颜色点「自动」页面不变色的bug（站点 data-lcolor-theme 也跟着系统值走），按站点原版重排了主题按钮（1px 描边/分隔线/令牌配色/整组 2px 圆角），关注按钮按 .btn-follow 也认
  * V1.0.3.0.1.1：修复了主题颜色点「自动」没反应的bug（站点文案是自动/亮色/深色，之前只认系统/浅色/暗色），优化了个人主页关注按钮的辨识度（蓝底白字）
  * V1.0.3.0.0.9：修复了主题颜色选「系统」不生效的bug（站点属性不再把偏好顶回去），优化了主题按钮的圆角（统一 2px）
  * V1.0.3.0.0.8：修复了个性化卡片里出现两组主题颜色按钮的bug（站点已有主题行时不再补、已补的会撤掉）
@@ -103,7 +104,7 @@
  */
 ;(function(){'use strict'
 /*带 @grant 时脚本跑在沙箱里，版本号要挂到 unsafeWindow 才查得到*/
-	const VERSION='V1.0.3.0.1.1';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
+	const VERSION='V1.0.3.0.1.2';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
 /*主站有两套域名：luogu.com.cn 和 luogu.com（.com 在部分地区被 Cloudflare 挡成 451 提示页）。
 	cookie 的 domain 必须落在当前域名下，写死 .com.cn 在 .com 上会被浏览器静默丢掉*/
 	const HOSTNAME=String(location.hostname||'')
@@ -475,23 +476,19 @@ html[class*="docusaurus-search-local"],html[class*="docusaurus-search-local"] bo
  overflow:hidden!important;background-color:rgba(var(--lgv-paper,255,255,255),.94)!important;box-shadow:0 10px 26px rgba(28,40,56,.18),0 0 0 1px var(--lgv-hair)!important;-webkit-backdrop-filter:blur(10px) saturate(1.15);
 	backdrop-filter:blur(10px) saturate(1.15)}
 	/*个性化下拉里补的那条亮暗开关*//*主页下拉框里的主题行照内页那一组画（主页没带这组按钮的站点样式，类名一样但得自己补外观）*/
- .lgv-throw{list-style:none;margin:0;padding:0} .lgv-throw .theme-options-control{display:flex;border-radius:2px;overflow:hidden}
- .lgv-throw .theme-option-button{flex:1;margin:0;padding:3.5px 10.5px;font-size:14px;line-height:1.1;font-weight:400;color:#595959;background:#fff;border:0;border-radius:2px!important;cursor:pointer;appearance:none;box-shadow:none!important}
- .lgv-throw .theme-option-button+.theme-option-button{box-shadow:inset 1px 0 0 rgba(0,0,0,.06)} .lgv-throw .theme-option-button:hover{background:#f5f5f5}
- .lgv-throw .theme-option-button.active,.lgv-throw .theme-option-button.active:hover{background:#3498db;color:#fff}
-	/*个人主页的「关注」按钮：站点那套在同色纸面上对比太低（浅蓝字浅底），一眼看不出是能点的按钮。
-  只认文本是 关注/已关注/互相关注 的按钮，只加 class 不改结构*/
- html body .lgv-fbtn{background:#3498db!important;color:#fff!important;border:0!important;font-weight:500!important;box-shadow:none!important}
- html body .lgv-fbtn.lgv-on{background:rgba(127,127,127,.14)!important;color:#3d4450!important}
- html body .lgv-fbtn.lgv-on:hover{background:rgba(192,57,43,.14)!important;color:#c0392b!important}
- html.lgv-dark body .lgv-fbtn{background:#3498db!important;color:#fff!important}
- html.lgv-dark body .lgv-fbtn:hover{background:#2b8fcc!important}
- html.lgv-dark body .lgv-fbtn.lgv-on{background:rgba(255,255,255,.10)!important;color:rgba(255,255,255,.90)!important}
- html.lgv-dark body .lgv-fbtn.lgv-on:hover{background:rgba(231,76,60,.22)!important;color:#ff9a8f!important}
-/*全局按钮圆角规则带 !important，这里统一成 2px（跟站点其他控件一致，别再一个方一个圆）*/
- html body .lgv-throw .theme-option-button,html body .lgv-throw .theme-option-button:hover{border-radius:2px!important;box-shadow:none!important}
- html.lgv-dark .lgv-throw .theme-option-button{background:rgba(255,255,255,.08);color:#cfcfcf} html.lgv-dark .lgv-throw .theme-option-button:hover{background:rgba(255,255,255,.14)}
- html.lgv-dark .lgv-throw .theme-option-button.active,html.lgv-dark .lgv-throw .theme-option-button.active:hover{background:#3498db;color:#fff}
+ .lgv-throw{list-style:none;margin:0;padding:0}
+ /*照抄站点那一组的外形（值直接取自站点 CSS：.setting-dropdown .theme-options ... 的 data-v-d9869128 那段）：
+   1px 描边、按钮之间 1px 竖线、选中态用 --lcolor--primary、底色 --lcolor--bg-elevated。
+   唯一的区别是圆角 2px（站点 3px）。之前我们写死 #fff/蓝底/inset 阴影，跟站点那套不一致，看着就一圆一方*/
+ .lgv-throw .theme-options-control{margin-top:.35em;display:flex;overflow:hidden;border:1px solid rgb(var(--lcolor--border-2,224,224,224));border-radius:2px}
+ .lgv-throw .theme-option-button{flex:1;cursor:pointer;border:0;border-right:1px solid rgb(var(--lcolor--border-2,224,224,224));padding:.25em .75em;color:rgb(var(--lcolor--text-2,96,96,96));background:rgb(var(--lcolor--bg-elevated,255,255,255));border-radius:0!important;box-shadow:none!important;font-size:inherit;line-height:1.5;font-weight:400}
+ .lgv-throw .theme-option-button:last-child{border-right:0}
+ .lgv-throw .theme-option-button:hover:not(:disabled){color:rgb(var(--lcolor--text-1,32,32,32));background:rgb(var(--lcolor--fill-4,240,240,240))}
+ .lgv-throw .theme-option-button.active{color:rgb(var(--lcolor--text-inverse-1,255,255,255));background:rgb(var(--lcolor--primary,52,152,219))}
+ .lgv-throw .theme-option-button:disabled{opacity:.6}
+ /*整组 2px：站点自己那组本来 3px，按钮又被全局 button[class] 的 --lgv-r 抹圆 -> 之前就是「容器圆、按钮圆/方」混着*/
+ html body .setting-dropdown .theme-options .theme-options-control,html body .theme-options .theme-options-control{border-radius:2px!important}
+ html body .setting-dropdown .theme-options .theme-option-button,html body .theme-options .theme-option-button{border-radius:0!important;box-shadow:none!important}
 	/*首页老版块是 Amaze UI，跟内页不是一套类名，暗色得单独铺一遍；色值一律取站点主题令牌，不写死*/
 	/*正文色也用 luogu 自己的令牌，不再自己定*/
 	/*站点没有 --lfe-color--text-1 这套令牌，以前满篇 var 全空，面板字色退回浅色*/
@@ -1243,7 +1240,10 @@ html[class*="docusaurus-search-local"],html[class*="docusaurus-search-local"] bo
 			if(t==='auto')sessionStorage.setItem('lgv-auto-at',String(Date.now()))}catch(e){}
 /*插件这边的切换等同于点洛谷自己的「浅色/暗色」：两边必须落成同一个值*/
 		try{const root=document.documentElement
-			if(t==='dark'||t==='light'){window.__lgvThemeAt=Date.now();root.setAttribute('data-lcolor-theme',t);root.style.setProperty('color-scheme',t)}}catch(e){}
+			if(t==='dark'||t==='light'){window.__lgvThemeAt=Date.now();root.setAttribute('data-lcolor-theme',t);root.style.setProperty('color-scheme',t)}
+		/*选「自动」：站点那个属性不能留着旧的 dark/light——留着站点自己的暗色 CSS 就还挂着，
+		  页面看着一点没变，就成了「选不了自动」。这里立刻按系统值写一次*/
+		if(t==='auto'){window.__lgvThemeAt=Date.now();const m=!!(WIN.matchMedia&&WIN.matchMedia('(prefers-color-scheme: dark)').matches);root.setAttribute('data-lcolor-theme',m?'dark':'light');root.style.setProperty('color-scheme',m?'dark':'light')}}catch(e){}
 		__dkSeen=null
 		try{fullRender(true)}catch(e){}
 		themeBroadcast(t)
@@ -4092,6 +4092,9 @@ html.lgv-dark .lgv-s2-pid[data-lgv-d="7"]{--lgv-hl:#ce8ee8} html.lgv-dark .lgv-s
 		try{d=detectDark()}catch(e){return}
 /*暗色要有当前主题的令牌才有意义：一条都拿不到就别硬套，免得铺出一堆透明块*/if(d===__dkSeen)return
 		__dkSeen=d;root.classList.toggle('lgv-dark',d)
+		/*选了「自动」时，站点那个属性也每轮跟着系统值走（系统切了这边就切）*/
+		try{let sp3='';try{sp3=localStorage.getItem('lgv-theme')||''}catch(e){}
+			if(sp3==='auto'){const w=d?'dark':'light';if((root.getAttribute('data-lcolor-theme')||'')!==w)root.setAttribute('data-lcolor-theme',w)}}catch(e){}
 /*切明暗后蒙版、文章纸面、首页文字色都要跟着换，不然还留着上一套*/try{syncMaskTone()}catch(e){}
 		try{articlePaper()}catch(e){}
 		try{homePaper()}catch(e){}
@@ -5165,7 +5168,10 @@ function lgvFollowFix(){
 		if(!/^\/user\//.test(location.pathname))return
 		document.querySelectorAll('button,a,[role="button"]').forEach((b)=>{
 			const t=(b.textContent||'').replace(/\s+/g,'').trim()
-			if(!/^(关注|已关注|互相关注|回关|\+关注)$/.test(t))return
+			/*站点的关注按钮稳定带 .btn-follow（站点 CSS 里 .follow-action>.btn-follow），
+			  文案兜底也留着：个别页面可能只给文字不给类*/
+			const isF=/btn-follow|follow-btn/.test((b.className||'').toString())
+			if(!isF&&!/^(关注|已关注|互相关注|回关|\+关注)$/.test(t))return
 			if(b.closest('#lgv-uc-btns,#lgv-search,.lgv-throw,.feed-selector,#lgv-s2'))return
 			b.classList.add('lgv-fbtn')
 			b.classList.toggle('lgv-on',/已关注|互相关注/.test(t))})
