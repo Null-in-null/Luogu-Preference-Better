@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Luogu preference better
 // @namespace    https://www.luogu.com.cn/
-// @version      1.0.3.0.0.7
+// @version      1.0.3.0.0.8
 // @description  洛谷界面优化：统一 8px 圆角、主题背景图与中景跟随、明暗自动识别、文章页分区分层蒙版、犇犇块级圆角、右下角全局搜索（题目/用户/帖子/文章/比赛/题单）。
 // @author       luogu-skin
 // @match        *://www.luogu.com.cn/*
@@ -22,6 +22,7 @@
 /*
  * 洛谷皮肤：圆角 · 主题壁纸跟随 · 明暗自适应 · 半透明纸色 · 磨砂 · 全局搜索 · 卡片化
  *
+ * V1.0.3.0.0.8：修复了个性化卡片里出现两组主题颜色按钮的bug（站点已有主题行时不再补、已补的会撤掉）
  * V1.0.3.0.0.7：修复了收藏题单不自动同步的bug（登录人 uid 一直读成 0，请求从未发出）
  * V1.0.3.0.0.6：修复了输入框打字时透明度闪烁的bug，优化了悬停比赛板块时的性能（降频整页清扫、去掉全文档样式监听）
  * V1.0.3.0.0.5：修复了鼠标悬停做题趋势表时卡死的bug（悬停浮层与热力图卡不再挂毛玻璃）
@@ -100,7 +101,7 @@
  */
 ;(function(){'use strict'
 /*带 @grant 时脚本跑在沙箱里，版本号要挂到 unsafeWindow 才查得到*/
-	const VERSION='V1.0.3.0.0.7';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
+	const VERSION='V1.0.3.0.0.8';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
 /*主站有两套域名：luogu.com.cn 和 luogu.com（.com 在部分地区被 Cloudflare 挡成 451 提示页）。
 	cookie 的 domain 必须落在当前域名下，写死 .com.cn 在 .com 上会被浏览器静默丢掉*/
 	const HOSTNAME=String(location.hostname||'')
@@ -3734,8 +3735,13 @@ html.lgv-dark .lgv-s2-pid[data-lgv-d="7"]{--lgv-hl:#ce8ee8} html.lgv-dark .lgv-s
 			if(!/毛玻璃|强制收缩/.test(d.textContent||''))continue
 			dd=d;break}
 		if(!dd)return
+		/*先认站点的每一组主题按钮（.theme-options-control 就是站点那组的类名，我们是照它画的）。
+		  只要站点已经给了，就把我们补的那条撤掉——不抢两条。
+		  之前只按文本"系统/浅色/暗色"判，站点文案是"亮色"时判不出来，结果补了第二条*/
+		const siteCtl=[...dd.querySelectorAll('.theme-options-control')].filter((c)=>!c.closest('.lgv-throw'))
+		if(siteCtl.length){dd.querySelectorAll('.lgv-throw').forEach((e)=>e.remove());return}
 		if(dd.querySelector('.lgv-throw'))return
-/*只看站点是不是已经有一组"系统/浅色/暗色"，别被别的"主题"字样挡住*/const bare=(dd.textContent||'').replace(/\s+/g,'')
+/*再看文案兜底：站点若把按钮换成别的类名，只要这三词都在也算已有*/const bare=(dd.textContent||'').replace(/\s+/g,'')
 		if(bare.indexOf('系统')>=0&&bare.indexOf('浅色')>=0&&bare.indexOf('暗色')>=0)return
 		const ul=dd.querySelector('ul')||dd;const li=document.createElement('li');li.className='theme-options lgv-throw'
 		li.innerHTML=
@@ -5235,7 +5241,8 @@ function lgvExtra(force){
 	  否则每次都要 JSON.parse 一遍 lgv-trains、查一遍 #app .lg-right。
 	  force 只给调试用（window.__lgvExtra()），正常调用一律节流*/
 	const nw=Date.now();if(!force&&nw-LGVE_T<1200)return;LGVE_T=nw
-	lgvExtraCss();lgvSaver();lgvSyncBind();lgvTrainHarvest();lgvTrainSync();lgvTrainScan();lgvTrainRender();lgvHotKey()}
+	lgvExtraCss();lgvSaver();lgvSyncBind();lgvTrainHarvest();lgvTrainSync();lgvTrainScan();lgvTrainRender();lgvHotKey()
+	try{themeRow()}catch(e){} /*面板开着时每轮对一次：站点自己后补上主题按钮的话，把我们那条撤掉，别出现两组*/}
 try{WIN.__lgvExtra=()=>lgvExtra(1);WIN.__lgvTick=()=>lgvExtra();WIN.__lgvTrains=lgvTrainLoad;WIN.__lgvHarvest=lgvTrainHarvest;WIN.__lgvSync=lgvTrainSync;WIN.__lgvUid=lgvCurUid;WIN.__lgvTrainDraw=lgvTrainRender}catch(e){}
 
 function boot(){
