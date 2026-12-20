@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Luogu preference better
 // @namespace    https://www.luogu.com.cn/
-// @version      1.0.3.0.0.9
+// @version      1.0.3.0.0.10
 // @description  洛谷界面优化：统一 8px 圆角、主题背景图与中景跟随、明暗自动识别、文章页分区分层蒙版、犇犇块级圆角、右下角全局搜索（题目/用户/帖子/文章/比赛/题单）。
 // @author       luogu-skin
 // @match        *://www.luogu.com.cn/*
@@ -22,6 +22,7 @@
 /*
  * 洛谷皮肤：圆角 · 主题壁纸跟随 · 明暗自适应 · 半透明纸色 · 磨砂 · 全局搜索 · 卡片化
  *
+ * V1.0.3.0.0.10：修复了主题颜色点「自动」没反应的bug（站点文案是自动/亮色/深色，之前只认系统/浅色/暗色），优化了个人主页关注按钮的辨识度（蓝底白字）
  * V1.0.3.0.0.9：修复了主题颜色选「系统」不生效的bug（站点属性不再把偏好顶回去），优化了主题按钮的圆角（统一 2px）
  * V1.0.3.0.0.8：修复了个性化卡片里出现两组主题颜色按钮的bug（站点已有主题行时不再补、已补的会撤掉）
  * V1.0.3.0.0.7：修复了收藏题单不自动同步的bug（登录人 uid 一直读成 0，请求从未发出）
@@ -102,7 +103,7 @@
  */
 ;(function(){'use strict'
 /*带 @grant 时脚本跑在沙箱里，版本号要挂到 unsafeWindow 才查得到*/
-	const VERSION='V1.0.3.0.0.9';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
+	const VERSION='V1.0.3.0.0.10';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
 /*主站有两套域名：luogu.com.cn 和 luogu.com（.com 在部分地区被 Cloudflare 挡成 451 提示页）。
 	cookie 的 domain 必须落在当前域名下，写死 .com.cn 在 .com 上会被浏览器静默丢掉*/
 	const HOSTNAME=String(location.hostname||'')
@@ -478,7 +479,16 @@ html[class*="docusaurus-search-local"],html[class*="docusaurus-search-local"] bo
  .lgv-throw .theme-option-button{flex:1;margin:0;padding:3.5px 10.5px;font-size:14px;line-height:1.1;font-weight:400;color:#595959;background:#fff;border:0;border-radius:2px!important;cursor:pointer;appearance:none;box-shadow:none!important}
  .lgv-throw .theme-option-button+.theme-option-button{box-shadow:inset 1px 0 0 rgba(0,0,0,.06)} .lgv-throw .theme-option-button:hover{background:#f5f5f5}
  .lgv-throw .theme-option-button.active,.lgv-throw .theme-option-button.active:hover{background:#3498db;color:#fff}
-	/*全局按钮圆角规则带 !important，这里统一成 2px（跟站点其他控件一致，别再一个方一个圆）*/
+	/*个人主页的「关注」按钮：站点那套在同色纸面上对比太低（浅蓝字浅底），一眼看不出是能点的按钮。
+  只认文本是 关注/已关注/互相关注 的按钮，只加 class 不改结构*/
+ html body .lgv-fbtn{background:#3498db!important;color:#fff!important;border:0!important;font-weight:500!important;box-shadow:none!important}
+ html body .lgv-fbtn.lgv-on{background:rgba(127,127,127,.14)!important;color:#3d4450!important}
+ html body .lgv-fbtn.lgv-on:hover{background:rgba(192,57,43,.14)!important;color:#c0392b!important}
+ html.lgv-dark body .lgv-fbtn{background:#3498db!important;color:#fff!important}
+ html.lgv-dark body .lgv-fbtn:hover{background:#2b8fcc!important}
+ html.lgv-dark body .lgv-fbtn.lgv-on{background:rgba(255,255,255,.10)!important;color:rgba(255,255,255,.90)!important}
+ html.lgv-dark body .lgv-fbtn.lgv-on:hover{background:rgba(231,76,60,.22)!important;color:#ff9a8f!important}
+/*全局按钮圆角规则带 !important，这里统一成 2px（跟站点其他控件一致，别再一个方一个圆）*/
  html body .lgv-throw .theme-option-button,html body .lgv-throw .theme-option-button:hover{border-radius:2px!important;box-shadow:none!important}
  html.lgv-dark .lgv-throw .theme-option-button{background:rgba(255,255,255,.08);color:#cfcfcf} html.lgv-dark .lgv-throw .theme-option-button:hover{background:rgba(255,255,255,.14)}
  html.lgv-dark .lgv-throw .theme-option-button.active,html.lgv-dark .lgv-throw .theme-option-button.active:hover{background:#3498db;color:#fff}
@@ -3753,7 +3763,7 @@ html.lgv-dark .lgv-s2-pid[data-lgv-d="7"]{--lgv-hl:#ce8ee8} html.lgv-dark .lgv-s
 		if(siteCtl.length){dd.querySelectorAll('.lgv-throw').forEach((e)=>e.remove());return}
 		if(dd.querySelector('.lgv-throw'))return
 /*再看文案兜底：站点若把按钮换成别的类名，只要这三词都在也算已有*/const bare=(dd.textContent||'').replace(/\s+/g,'')
-		if(bare.indexOf('系统')>=0&&bare.indexOf('浅色')>=0&&bare.indexOf('暗色')>=0)return
+		if(/系统|自动/.test(bare)&&/浅色|亮色/.test(bare)&&/暗色|深色/.test(bare))return
 		const ul=dd.querySelector('ul')||dd;const li=document.createElement('li');li.className='theme-options lgv-throw'
 		li.innerHTML=
 		'<div class="lfe-caption">主题颜色</div><div class="theme-options-control">'+
@@ -3766,7 +3776,12 @@ html.lgv-dark .lgv-s2-pid[data-lgv-d="7"]{--lgv-hl:#ce8ee8} html.lgv-dark .lgv-s
 		{let sp='';try{sp=localStorage.getItem('lgv-theme')||''}catch(e){}
 		if(!sp){const a=(document.documentElement.getAttribute('data-lcolor-theme')||'').toLowerCase();cur=a==='dark'?'dark':a==='light'?'light':'light'}}
 		const name={auto:'系统',light:'浅色',dark:'暗色'}[cur]
-/*主页是我们补的那行，内页是站点自己那行，两边高亮都对齐当前偏好*/document.querySelectorAll('.theme-options .theme-option-button').forEach((b)=>{const mine=b.dataset&&b.dataset.t?b.dataset.t:(b.textContent||'').replace(/\s+/g,'');b.classList.toggle('active',mine===cur||mine===name)})
+/*主页是我们补的那行，内页是站点自己那行，两边高亮都对齐当前偏好*/
+		document.querySelectorAll('.theme-options .theme-option-button').forEach((b)=>{
+			let mine=(b.dataset&&b.dataset.t)||''
+			if(!mine){const tt=(b.textContent||'').replace(/\s+/g,'')
+				mine=/^(暗色|深色)$/.test(tt)?'dark':/^(浅色|亮色)$/.test(tt)?'light':/^(系统|自动|跟随系统)$/.test(tt)?'auto':tt}
+			b.classList.toggle('active',mine===cur||mine===name)})
 	}
 	document.addEventListener(
 	'click',
@@ -4094,7 +4109,9 @@ html.lgv-dark .lgv-s2-pid[data-lgv-d="7"]{--lgv-hl:#ce8ee8} html.lgv-dark .lgv-s
 	(ev)=>{const b=ev.target&&ev.target.closest?ev.target.closest('.theme-option-button'):null
 		if(!b||b.closest('.lgv-throw'))return
 		if(!ev.isTrusted||WIN.__lgvClick)return
-/*脚本自己点的那次不算用户改偏好，否则会来回广播*/const t=(b.textContent||'').replace(/\s+/g,'');const v=t==='暗色'?'dark':t==='浅色'?'light':t==='系统'?'auto':''
+/*脚本自己点的那次不算用户改偏好，否则会来回广播*/const t=(b.textContent||'').replace(/\s+/g,'')
+		/*站点那组文案可能是「自动/跟随系统/亮色/深色」，之前只认 系统/浅色/暗色 -> 点「自动」直接 return，偏好不记*/
+		const v=/^(暗色|深色)$/.test(t)?'dark':/^(浅色|亮色)$/.test(t)?'light':/^(系统|自动|跟随系统)$/.test(t)?'auto':''
 		if(!v)return
 		try{localStorage.setItem('lgv-theme',v)}catch(e){}
 		__dkSeen=null
@@ -5142,6 +5159,18 @@ function lgvTrainScan(){
 		return added
 	}catch(e){return 0}
 }
+/*个人主页的关注按钮：站点那套浅蓝浅底难辨，标上 .lgv-fbtn 交给样式补对比度*/
+function lgvFollowFix(){
+	try{
+		if(!/^\/user\//.test(location.pathname))return
+		document.querySelectorAll('button,a,[role="button"]').forEach((b)=>{
+			const t=(b.textContent||'').replace(/\s+/g,'').trim()
+			if(!/^(关注|已关注|互相关注|回关|\+关注)$/.test(t))return
+			if(b.closest('#lgv-uc-btns,#lgv-search,.lgv-throw,.feed-selector,#lgv-s2'))return
+			b.classList.add('lgv-fbtn')
+			b.classList.toggle('lgv-on',/已关注|互相关注/.test(t))})
+	}catch(e){}
+}
 function lgvSyncBind(){
 	if(WIN.__lgvSyncBind)return;WIN.__lgvSyncBind=1
 	document.addEventListener('click',(e)=>{
@@ -5259,7 +5288,7 @@ function lgvExtra(force){
 	  否则每次都要 JSON.parse 一遍 lgv-trains、查一遍 #app .lg-right。
 	  force 只给调试用（window.__lgvExtra()），正常调用一律节流*/
 	const nw=Date.now();if(!force&&nw-LGVE_T<1200)return;LGVE_T=nw
-	lgvExtraCss();lgvSaver();lgvSyncBind();lgvTrainHarvest();lgvTrainSync();lgvTrainScan();lgvTrainRender();lgvHotKey()
+	lgvExtraCss();lgvSaver();lgvSyncBind();lgvTrainHarvest();lgvTrainSync();lgvTrainScan();lgvTrainRender();lgvHotKey();lgvFollowFix()
 	try{themeRow()}catch(e){} /*面板开着时每轮对一次：站点自己后补上主题按钮的话，把我们那条撤掉，别出现两组*/}
 try{WIN.__lgvExtra=()=>lgvExtra(1);WIN.__lgvTick=()=>lgvExtra();WIN.__lgvTrains=lgvTrainLoad;WIN.__lgvHarvest=lgvTrainHarvest;WIN.__lgvSync=lgvTrainSync;WIN.__lgvUid=lgvCurUid;WIN.__lgvTrainDraw=lgvTrainRender}catch(e){}
 
