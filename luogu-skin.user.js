@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Luogu preference better
 // @namespace    https://www.luogu.com.cn/
-// @version      1.0.3.0.0.8
+// @version      1.0.3.0.0.9
 // @description  洛谷界面优化：统一 8px 圆角、主题背景图与中景跟随、明暗自动识别、文章页分区分层蒙版、犇犇块级圆角、右下角全局搜索（题目/用户/帖子/文章/比赛/题单）。
 // @author       luogu-skin
 // @match        *://www.luogu.com.cn/*
@@ -22,6 +22,7 @@
 /*
  * 洛谷皮肤：圆角 · 主题壁纸跟随 · 明暗自适应 · 半透明纸色 · 磨砂 · 全局搜索 · 卡片化
  *
+ * V1.0.3.0.0.9：修复了主题颜色选「系统」不生效的bug（站点属性不再把偏好顶回去），优化了主题按钮的圆角（统一 2px）
  * V1.0.3.0.0.8：修复了个性化卡片里出现两组主题颜色按钮的bug（站点已有主题行时不再补、已补的会撤掉）
  * V1.0.3.0.0.7：修复了收藏题单不自动同步的bug（登录人 uid 一直读成 0，请求从未发出）
  * V1.0.3.0.0.6：修复了输入框打字时透明度闪烁的bug，优化了悬停比赛板块时的性能（降频整页清扫、去掉全文档样式监听）
@@ -101,7 +102,7 @@
  */
 ;(function(){'use strict'
 /*带 @grant 时脚本跑在沙箱里，版本号要挂到 unsafeWindow 才查得到*/
-	const VERSION='V1.0.3.0.0.8';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
+	const VERSION='V1.0.3.0.0.9';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
 /*主站有两套域名：luogu.com.cn 和 luogu.com（.com 在部分地区被 Cloudflare 挡成 451 提示页）。
 	cookie 的 domain 必须落在当前域名下，写死 .com.cn 在 .com 上会被浏览器静默丢掉*/
 	const HOSTNAME=String(location.hostname||'')
@@ -473,12 +474,12 @@ html[class*="docusaurus-search-local"],html[class*="docusaurus-search-local"] bo
  overflow:hidden!important;background-color:rgba(var(--lgv-paper,255,255,255),.94)!important;box-shadow:0 10px 26px rgba(28,40,56,.18),0 0 0 1px var(--lgv-hair)!important;-webkit-backdrop-filter:blur(10px) saturate(1.15);
 	backdrop-filter:blur(10px) saturate(1.15)}
 	/*个性化下拉里补的那条亮暗开关*//*主页下拉框里的主题行照内页那一组画（主页没带这组按钮的站点样式，类名一样但得自己补外观）*/
- .lgv-throw{list-style:none;margin:0;padding:0} .lgv-throw .theme-options-control{display:flex;border-radius:3px;overflow:hidden}
- .lgv-throw .theme-option-button{flex:1;margin:0;padding:3.5px 10.5px;font-size:14px;line-height:1.1;font-weight:400;color:#595959;background:#fff;border:0;border-radius:0!important;cursor:pointer;appearance:none;box-shadow:none!important}
+ .lgv-throw{list-style:none;margin:0;padding:0} .lgv-throw .theme-options-control{display:flex;border-radius:2px;overflow:hidden}
+ .lgv-throw .theme-option-button{flex:1;margin:0;padding:3.5px 10.5px;font-size:14px;line-height:1.1;font-weight:400;color:#595959;background:#fff;border:0;border-radius:2px!important;cursor:pointer;appearance:none;box-shadow:none!important}
  .lgv-throw .theme-option-button+.theme-option-button{box-shadow:inset 1px 0 0 rgba(0,0,0,.06)} .lgv-throw .theme-option-button:hover{background:#f5f5f5}
  .lgv-throw .theme-option-button.active,.lgv-throw .theme-option-button.active:hover{background:#3498db;color:#fff}
-	/*全局按钮圆角规则带 !important，这里按官方分段按钮的直角盖回去*/
- html body .lgv-throw .theme-option-button,html body .lgv-throw .theme-option-button:hover{border-radius:0!important;box-shadow:none!important}
+	/*全局按钮圆角规则带 !important，这里统一成 2px（跟站点其他控件一致，别再一个方一个圆）*/
+ html body .lgv-throw .theme-option-button,html body .lgv-throw .theme-option-button:hover{border-radius:2px!important;box-shadow:none!important}
  html.lgv-dark .lgv-throw .theme-option-button{background:rgba(255,255,255,.08);color:#cfcfcf} html.lgv-dark .lgv-throw .theme-option-button:hover{background:rgba(255,255,255,.14)}
  html.lgv-dark .lgv-throw .theme-option-button.active,html.lgv-dark .lgv-throw .theme-option-button.active:hover{background:#3498db;color:#fff}
 	/*首页老版块是 Amaze UI，跟内页不是一套类名，暗色得单独铺一遍；色值一律取站点主题令牌，不写死*/
@@ -1228,7 +1229,8 @@ html[class*="docusaurus-search-local"],html[class*="docusaurus-search-local"] bo
 			sessionStorage.setItem(stampKey,String(nowMs))}catch(e){}
 		setTimeout(()=>{try{location.reload()}catch(e){}},delayMs||260)}
 	window.__lgvThemeReload=themeReload
-	function lgvSetTheme(t,reload){try{localStorage.setItem('lgv-theme',t)}catch(e){}
+	function lgvSetTheme(t,reload){try{localStorage.setItem('lgv-theme',t)
+			if(t==='auto')sessionStorage.setItem('lgv-auto-at',String(Date.now()))}catch(e){}
 /*插件这边的切换等同于点洛谷自己的「浅色/暗色」：两边必须落成同一个值*/
 		try{const root=document.documentElement
 			if(t==='dark'||t==='light'){window.__lgvThemeAt=Date.now();root.setAttribute('data-lcolor-theme',t);root.style.setProperty('color-scheme',t)}}catch(e){}
@@ -1238,6 +1240,11 @@ html[class*="docusaurus-search-local"],html[class*="docusaurus-search-local"] bo
 		if(reload)
 		try{themeReload(300)}catch(e){}}
 	function detectDarkRaw(){const pref=lgvPref();const rootEl=document.documentElement
+/*用户在我们这行按钮里点过「系统」：这时以 matchMedia 为准。
+  不然站点服务端还会按它自己的亮/暗出 data-lcolor-theme，我们第一句就跟着走了，
+  点了系统等于没点（这就是「选不了自动」）。没点过（localStorage 没值）仍走老逻辑：站点优先*/
+		{let sp='';try{sp=localStorage.getItem('lgv-theme')||''}catch(e){}
+		if(sp==='auto')return !!(WIN.matchMedia&&WIN.matchMedia('(prefers-color-scheme: dark)').matches)}
 /*站点自己写明的亮暗最可信：用户在洛谷里切了，插件必须跟着切，不能被本地偏好顶掉*/
 		const siteAttr=(rootEl.getAttribute('data-lcolor-theme')||'').toLowerCase()
 		if(siteAttr==='dark')return true
@@ -1625,6 +1632,10 @@ html[class*="docusaurus-search-local"],html[class*="docusaurus-search-local"] bo
 					if(m.attributeName==='data-lcolor-theme'){const raw=(m.target.getAttribute('data-lcolor-theme')||'').toLowerCase()
 /*站点用「去掉属性」表示浅色，所以空值也算一次有效的亮暗变更*/
 						if(raw==='dark'||raw==='light'||raw===''){const isDark=raw==='dark';const want=isDark?'dark':'light'
+							/*用户选了「系统」：站点自己的亮暗属性就不作数了。不跳过的话，
+							  页面一加载站点把 data-lcolor-theme 刷成 dark，我们立刻把偏好写回 dark，等于白选*/
+							let curPref='';try{curPref=localStorage.getItem('lgv-theme')||''}catch(e){}
+							if(curPref==='auto')continue
 							try{if(lgvPref()!==want){localStorage.setItem('lgv-theme',want)}}catch(e){}
 							if(document.documentElement.classList.contains('lgv-dark')===isDark)continue
 							try{fullRender(true)}catch(e){}
@@ -3751,7 +3762,10 @@ html.lgv-dark .lgv-s2-pid[data-lgv-d="7"]{--lgv-hl:#ce8ee8} html.lgv-dark .lgv-s
 		.join('')+
 		'</div>'
 		ul.appendChild(li);rowMark()}
-/*高亮跟当前偏好对齐（站点自己是 .active）*/function rowMark(){const cur=lgvPref();const name={auto:'系统',light:'浅色',dark:'暗色'}[cur]
+/*高亮跟当前偏好对齐（站点自己是 .active）*/function rowMark(){let cur=lgvPref()
+		{let sp='';try{sp=localStorage.getItem('lgv-theme')||''}catch(e){}
+		if(!sp){const a=(document.documentElement.getAttribute('data-lcolor-theme')||'').toLowerCase();cur=a==='dark'?'dark':a==='light'?'light':'light'}}
+		const name={auto:'系统',light:'浅色',dark:'暗色'}[cur]
 /*主页是我们补的那行，内页是站点自己那行，两边高亮都对齐当前偏好*/document.querySelectorAll('.theme-options .theme-option-button').forEach((b)=>{const mine=b.dataset&&b.dataset.t?b.dataset.t:(b.textContent||'').replace(/\s+/g,'');b.classList.toggle('active',mine===cur||mine===name)})
 	}
 	document.addEventListener(
@@ -4020,6 +4034,10 @@ html.lgv-dark .lgv-s2-pid[data-lgv-d="7"]{--lgv-hl:#ce8ee8} html.lgv-dark .lgv-s
 		try{
 			new MutationObserver(()=>{const root=document.documentElement
 				if(!root)return
+				/*用户在我们这行按钮里选了「系统」：站点那个属性就不作数了。
+				  不然这儿会把偏好又写回 dark/light，「系统」永远选不上*/
+				{let sp='';try{sp=localStorage.getItem('lgv-theme')||''}catch(e){}
+				if(sp==='auto')return}
 				const t=(root.getAttribute('data-lcolor-theme')||'').toLowerCase()
 				if(t!=='dark'&&t!=='light')return
 				const isDark=t==='dark'
