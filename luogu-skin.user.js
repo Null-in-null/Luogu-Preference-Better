@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Luogu preference better
 // @namespace    https://www.luogu.com.cn/
-// @version      1.0.3.0.0.6
+// @version      1.0.3.0.0.7
 // @description  洛谷界面优化：统一 8px 圆角、主题背景图与中景跟随、明暗自动识别、文章页分区分层蒙版、犇犇块级圆角、右下角全局搜索（题目/用户/帖子/文章/比赛/题单）。
 // @author       luogu-skin
 // @match        *://www.luogu.com.cn/*
@@ -22,6 +22,7 @@
 /*
  * 洛谷皮肤：圆角 · 主题壁纸跟随 · 明暗自适应 · 半透明纸色 · 磨砂 · 全局搜索 · 卡片化
  *
+ * V1.0.3.0.0.7：修复了收藏题单不自动同步的bug（登录人 uid 一直读成 0，请求从未发出）
  * V1.0.3.0.0.6：修复了输入框打字时透明度闪烁的bug，优化了悬停比赛板块时的性能（降频整页清扫、去掉全文档样式监听）
  * V1.0.3.0.0.5：修复了鼠标悬停做题趋势表时卡死的bug（悬停浮层与热力图卡不再挂毛玻璃）
  * V1.0.3.0.0.4：修复了页面变卡的问题（用户卡判定不再整树读文本、兜底扫描降频、题单卡不再恒定模糊），优化了滚动与点击的响应
@@ -99,7 +100,7 @@
  */
 ;(function(){'use strict'
 /*带 @grant 时脚本跑在沙箱里，版本号要挂到 unsafeWindow 才查得到*/
-	const VERSION='V1.0.3.0.0.6';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
+	const VERSION='V1.0.3.0.0.7';const WIN=typeof unsafeWindow!=='undefined'?unsafeWindow:window
 /*主站有两套域名：luogu.com.cn 和 luogu.com（.com 在部分地区被 Cloudflare 挡成 451 提示页）。
 	cookie 的 domain 必须落在当前域名下，写死 .com.cn 在 .com 上会被浏览器静默丢掉*/
 	const HOSTNAME=String(location.hostname||'')
@@ -5055,8 +5056,13 @@ const TRAINS_T='lgv-trains-sync'
 function lgvCurUid(){
 	try{
 		const c=document.getElementById('lentille-context')
-		if(c){const j=JSON.parse(c.textContent||'{}');const d=j.currentData||j.data||j
-			const u=(d.currentUser&&d.currentUser.uid)||(d.user&&d.user.uid);if(u)return +u}
+		if(c){const j=JSON.parse(c.textContent||'{}')
+			/*结构是 {user:{uid},data:{页面数据}}——登录人挂在**顶层 user**，
+			  之前写成 j.data.user，永远取不到，uid 恒为 0，于是同步那行直接 return，
+			  一次请求都没发出去（这就是「收藏题单没自动拉过来」的根因）*/
+			const d=j.currentData||j.data||j
+			const u=(j.user&&j.user.uid)||(j.currentUser&&j.currentUser.uid)
+				||(d.currentUser&&d.currentUser.uid)||(d.user&&d.user.uid);if(u)return +u}
 	}catch(e){}
 	try{
 		const a=document.querySelector('.user-nav a[href^="/user/"],a[href^="/user/"][data-uid]')
@@ -5071,7 +5077,7 @@ function lgvTrainSync(force){
 	const now=Date.now()
 	let last=0;try{last=+(localStorage.getItem(TRAINS_T)||0)}catch(e){}
 	if(!force&&now-last<6*3600e3)return Promise.resolve(0)
-	return fetch('/user/'+uid+'?tab=training',{credentials:'include'})
+	return fetch('/user/'+uid+'?tab=training',{credentials:'include',cache:'no-store'})
 		.then((r)=>r.ok?r.text():'')
 		.then((t)=>{
 			if(!t||t.length<300)return 0
@@ -5084,10 +5090,33 @@ function lgvTrainSync(force){
 				if(!o[id]){o[id]={name:name,count:0,solved:0,mode:0,t:now-1};added++}
 				else if(!o[id].name)o[id].name=name
 			})
+			/*拿到的页面里一个题单链接都没有，说明这次没取到（没登录/结构变了）——
+			  这种情况下不记时间戳，下次进来还会再试；记了就会白锁 6 小时*/
+			let links=0;doc.querySelectorAll('a[href^="/training/"]').forEach((a)=>{if(/^\/training\/\d+/.test(a.getAttribute('href')||''))links++})
 			if(added)lgvTrainSave(o)
-			try{localStorage.setItem(TRAINS_T,String(now))}catch(e){}
+			if(links)try{localStorage.setItem(TRAINS_T,String(now))}catch(e){}
 			return added
 		}).catch(()=>0)
+}
+/*用户在收藏列表页（/user/{uid}?tab=training）时，页面渲染出来的题单链接直接收进本地。
+  首页那次 fetch 拿不到东西时，这条路至少能把「亲眼看到的收藏」记下来*/
+function lgvTrainScan(){
+	try{
+		if(!/^\/user\/\d+/.test(location.pathname)&&!/tab=training/.test(location.search||''))return 0
+		const o=lgvTrainLoad();let added=0
+		document.querySelectorAll('a[href^="/training/"]').forEach((a)=>{
+			if(a.classList&&a.classList.contains('lgv-t-row'))return
+			const m=(a.getAttribute('href')||'').match(/^\/training\/(\d+)/);if(!m)return
+			/*自己画的行里套着 .lgv-t-name 和 .lgv-t-num，直接读 textContent 会把「待记录」也拼进名字*/
+			const nm=a.querySelector('.lgv-t-name')
+			let name=String((nm?nm.textContent:a.textContent)||'').trim().replace(/待记录$/,'').trim().slice(0,42)
+			if(!name)return
+			const id=m[1]
+			if(!o[id]){o[id]={name:name,count:0,solved:0,mode:0,t:Date.now()-1};added++}
+			else if(!o[id].name)o[id].name=name})
+		if(added)lgvTrainSave(o)
+		return added
+	}catch(e){return 0}
 }
 function lgvSyncBind(){
 	if(WIN.__lgvSyncBind)return;WIN.__lgvSyncBind=1
@@ -5145,7 +5174,10 @@ function lgvTrainRender(){
 			if(!logged){if(card)card.remove();return}
 			if(card)return
 			card=document.createElement('div');card.id='lgv-trains';card.className='card'
-			card.innerHTML='<div class="lgv-t-head">收藏题单</div><div class="lgv-t-empty">打开任意一个题单页，进度就会记在这里（只在本地存，不发请求）。</div>'
+			const uid=lgvCurUid()
+			card.innerHTML='<div class="lgv-t-head">收藏题单</div><div class="lgv-t-empty">还没拿到收藏的题单。'
+				+(uid?'<a href="/user/'+uid+'?tab=training">打开收藏列表</a> 就会记下来，之后每次进站自动同步。'
+				:'登录后会自动同步你收藏的题单。')+'</div>'
 			box.appendChild(card);return}
 		if(!card){card=document.createElement('div');card.id='lgv-trains';card.className='card';box.appendChild(card)}
 		let st='';try{st=+(localStorage.getItem(TRAINS_T)||0)}catch(e){}
@@ -5203,7 +5235,7 @@ function lgvExtra(force){
 	  否则每次都要 JSON.parse 一遍 lgv-trains、查一遍 #app .lg-right。
 	  force 只给调试用（window.__lgvExtra()），正常调用一律节流*/
 	const nw=Date.now();if(!force&&nw-LGVE_T<1200)return;LGVE_T=nw
-	lgvExtraCss();lgvSaver();lgvSyncBind();lgvTrainHarvest();lgvTrainSync();lgvTrainRender();lgvHotKey()}
+	lgvExtraCss();lgvSaver();lgvSyncBind();lgvTrainHarvest();lgvTrainSync();lgvTrainScan();lgvTrainRender();lgvHotKey()}
 try{WIN.__lgvExtra=()=>lgvExtra(1);WIN.__lgvTick=()=>lgvExtra();WIN.__lgvTrains=lgvTrainLoad;WIN.__lgvHarvest=lgvTrainHarvest;WIN.__lgvSync=lgvTrainSync;WIN.__lgvUid=lgvCurUid;WIN.__lgvTrainDraw=lgvTrainRender}catch(e){}
 
 function boot(){
